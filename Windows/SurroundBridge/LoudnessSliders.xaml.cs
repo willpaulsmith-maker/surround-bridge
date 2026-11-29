@@ -22,11 +22,11 @@ public partial class LoudnessSliders : UserControl
     {
         var more = Compact ? Visibility.Collapsed : Visibility.Visible;
         foreach (UIElement e in new UIElement[] { RefTitle, RefSlider, RefValue, StrengthTitle, StrengthSlider, StrengthValue,
-                                                  LimitTitle, LimitSlider, LimitValue, Options })
+                                                  LimitTitle, LimitSlider, LimitValue, Options, Curve })
             e.Visibility = more;
         var h = Compact ? new GridLength(0) : new GridLength(30);
         RefRow.Height = StrengthRow.Height = LimitRow.Height = h;
-        OptionsRow.Height = Compact ? new GridLength(0) : GridLength.Auto;
+        OptionsRow.Height = CurveRow.Height = Compact ? new GridLength(0) : GridLength.Auto;
         ListenTitle.Text = Compact ? "Listening" : "Listening level";
         LabelCol.Width = new GridLength(Compact ? 88 : 140);
         ValueCol.Width = new GridLength(Compact ? 84 : 92);

@@ -16,7 +16,8 @@ docs/PLAN.md the roadmap.
   2 dB) with a warm-started refit (2 correction passes of the precomputed least-squares solve, 3 cold); the first call after start / `pcm_reopen` takes the
   targets directly. Bands keep their filter state slot as bands come and go. The old shelves are
   gone from bridge.c; `PCUpmix.bass_db/treble_db` remain (zeroed) so pc_upmix.* stays the Player's.
-- Apps: Windows `Loudness.cs`, `LoudnessSliders.xaml`, `BridgeModel` loudness props; Mac `Loudness.swift`,
+- Apps: Windows `Loudness.cs`, `LoudnessSliders.xaml` (+ `LoudnessCurve.cs`, the response graph from
+  `pc_loudness_curve`; Mac `LoudnessCurveView.swift`), `BridgeModel` loudness props; Mac `Loudness.swift`,
   `LoudnessSliders` (SettingsView.swift). Tests: regress.sh "loudness" sections; `sbridge --loudness`.
 - **CI (2026-11-29):** `.github/workflows/windows.yml` builds FFmpeg (cached) + the WPF app on GitHub's Windows
   runners, prints the manual with fresh `--snapshot` screenshots (incl. `settings-loudness`) and commits it back to main;

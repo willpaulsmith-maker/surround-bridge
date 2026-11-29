@@ -83,6 +83,10 @@ PC_API void sb_bridge_stop(SBBridge *b);
 PC_API void sb_bridge_set_upmix(SBBridge *b, const PCUpmix *u);
 // Live, any time (also before start): ramped in, no dropout.
 PC_API void sb_bridge_set_loudness(SBBridge *b, const PCLoudness *l);
+// The loudness filter's response in dB (preamp included) at `n` log-spaced frequencies from 20 Hz to
+// 20 kHz, as it would run at `rate` (0 = 48 kHz) with these settings: for the curve in Settings.
+// Off, or listen = ref: all 0. Returns n (0 on bad arguments). (pc_loudness.c)
+PC_API int pc_loudness_curve(const PCLoudness *l, int rate, int n, double *freq_hz, double *gain_db);
 PC_API void sb_bridge_status(SBBridge *b, SBStatus *st);
 
 PC_API int sb_list_inputs(PCDevice *out, int max);    // devices with an input (capture) side

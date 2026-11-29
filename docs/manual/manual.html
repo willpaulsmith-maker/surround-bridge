@@ -101,7 +101,7 @@
     <h1>Surround Bridge</h1>
     <div class="sub">Everything your PC plays, sent to your amp as real surround sound</div>
   </div>
-  <div class="meta">User manual · Windows 1.3.4 · November 2026<br>
+  <div class="meta">User manual · Windows 1.4.0 · November 2026<br>
     Also covers the Mac version (macOS 14 or later) where it differs.</div>
 
   <div class="contents">
@@ -181,7 +181,7 @@
   <div class="side wide-text">
     <div>
       <ol class="steps">
-        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.3.4-windows-x64.exe</span> from the
+        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.4.0-windows-x64.exe</span> from the
           project's GitHub page (the <i>releases</i> branch, or the Releases list). It's one file of about
           70 MB with everything included.</li>
         <li><b>Open it.</b> It isn't code-signed yet, so Windows SmartScreen may warn the first time: click
@@ -342,7 +342,7 @@
     <figcaption>Settings ▸ Upmix, with the Advanced section open.</figcaption></figure>
 </section>
 
-<!-- ======================================================== 7 tone -->
+<!-- ======================================================== 6 loudness -->
 <section>
   <h1 style="margin-top:9mm"><span class="num">6</span>Loudness compensation</h1>
   <p>Our ears lose bass first, and treble too, when sound gets quiet (the <i>Fletcher-Munson</i>, or
@@ -361,7 +361,10 @@
     <li>It stays as you set it when you change the upmix mode. Switched off, the sound is untouched, bit
       for bit. Changes fade in over a fraction of a second.</li>
   </ul>
-  <p class="note">The screenshots in this manual still show the earlier Bass and Treble sliders.</p>
+  <figure style="margin-top:4mm"><img src="img/loudness-curves.png" alt="Loudness correction curves" style="width:150mm">
+    <figcaption>The correction the filter is fitted to, for five listening levels with the reference at 83 dB
+      (strength 100%, max boost/cut 15 dB, which is why the quietest curves meet at +15 dB).
+      The ear's treble loss above 10 kHz is why some treble comes back too.</figcaption></figure>
 
   <!-- ======================================================== 8 settings -->
   <h1 style="break-before: page"><span class="num">7</span>Settings</h1>

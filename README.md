@@ -8,7 +8,7 @@ equivalent of the "Dolby Digital Live" sound cards used to offer, for macOS and 
 It's built for setups where the amp only takes compressed surround (e.g. computer → HDMI → TV →
 optical → AC3 amp), where multichannel PCM isn't an option.
 
-Downloads are on the [`releases` branch](https://github.com/smithtopher/surround-bridge/tree/releases)
+Downloads are on the [`releases` branch](https://github.com/willpaulsmith-maker/surround-bridge/tree/releases) (newest first)
 (`Windows/`, and `macOS/`).
 
 **[User manual (PDF)](docs/Surround-Bridge-User-Manual.pdf)**: overview, installing on Windows and
@@ -17,7 +17,7 @@ screenshots.
 
 ## Install (macOS 14+)
 
-1. Open **SurroundBridge-1.1.0.pkg**. It isn't signed by a registered developer yet, so the first
+1. Open **SurroundBridge-1.2.0.pkg**. It isn't signed by a registered developer yet, so the first
    time: right-click it in Finder → **Open** → **Open**.
 2. The installer puts **Surround Bridge** in Applications, adds the **Surround Bridge audio device**
    (the virtual output your apps play into; macOS audio restarts once for it) and starts the app. It
@@ -54,7 +54,7 @@ Everything applies while it plays.
 
 ## Install (Windows 10/11, 64-bit)
 
-1. Open **SurroundBridge-Setup-1.3.4-windows-x64.exe**. It isn't code-signed yet, so Windows
+1. Open **SurroundBridge-Setup-1.4.0-windows-x64.exe**. It isn't code-signed yet, so Windows
    SmartScreen may warn the first time: **More info** → **Run anyway**.
 2. Click **Install**. It installs for your account only (no administrator password), adds a Start menu
    shortcut, and starts. Surround Bridge lives in the **notification area** of the taskbar (the
@@ -107,7 +107,7 @@ apps -> virtual device -> capture (48 kHz float) -> input ring -> worker thread:
       (encoded silence between sounds, so the amp never drops out or clips the start of a sound)
 ```
 
-The output, upmix and encode code is shared with [Surround Player](https://github.com/smithtopher/SurroundPlayer),
+The output, upmix and encode code is shared with [Surround Player](https://github.com/willpaulsmith-maker/SurroundPlayer),
 copied for now (see [SHARED.md](SHARED.md)).
 
 ## Building

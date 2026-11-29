@@ -131,7 +131,7 @@ public static class Installer
             k.SetValue("InstallLocation", InstallDir);
             k.SetValue("UninstallString", $"\"{InstalledExe}\" --uninstall");
             k.SetValue("QuietUninstallString", $"\"{InstalledExe}\" --uninstall --quiet");
-            k.SetValue("URLInfoAbout", "https://github.com/smithtopher/surround-bridge");
+            k.SetValue("URLInfoAbout", "https://github.com/willpaulsmith-maker/surround-bridge");
             k.SetValue("EstimatedSize", (int)(new FileInfo(InstalledExe).Length / 1024), RegistryValueKind.DWord);
             k.SetValue("NoModify", 1, RegistryValueKind.DWord);
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);

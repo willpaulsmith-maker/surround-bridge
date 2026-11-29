@@ -7,18 +7,22 @@ shares the output, upmix and encode code (copied, see SHARED.md). README.md is t
 docs/PLAN.md the roadmap.
 
 ## Loudness (ISO 226) replaces tone (2026-11-29)
-- `core/pc_loudness.c/.h`: the 29-band peaking-biquad cascade (Q 4.32) fitted to ISO 226 (gain =
+- `core/pc_loudness.c/.h`: the 29-band peaking-biquad cascade (Q 2.15, least squares on a 4-per-third-octave grid; within 0.3 dB between bands) fitted to ISO 226 (gain =
   deviation(listen) - deviation(ref), x strength, clamped to the limit), run on the finished output
   in `bridge.c` `loud_apply` (called from `send_bursts`/`send_pcm`, before `update_out_peaks`, so every
   path, the 2.0 stream and the meters see it). `PCLoudness` / `sb_bridge_set_loudness` in bridge.h.
   Off or listen = ref -> no biquads -> bit-exact bypass; keep_level soft-clips above 0.95 (tanh), else
   a preamp cut by the cascade's peak. Parameters ramp per call (listen/ref 2 dB, strength 5%, limit
-  2 dB) with a warm-started 16-iteration refit; the first call after start / `pcm_reopen` takes the
+  2 dB) with a warm-started refit (2 correction passes of the precomputed least-squares solve, 3 cold); the first call after start / `pcm_reopen` takes the
   targets directly. Bands keep their filter state slot as bands come and go. The old shelves are
   gone from bridge.c; `PCUpmix.bass_db/treble_db` remain (zeroed) so pc_upmix.* stays the Player's.
 - Apps: Windows `Loudness.cs`, `LoudnessSliders.xaml`, `BridgeModel` loudness props; Mac `Loudness.swift`,
   `LoudnessSliders` (SettingsView.swift). Tests: regress.sh "loudness" sections; `sbridge --loudness`.
-- **Unverified:** the WPF and SwiftUI changes were written without a Windows/Mac build (no .NET
+- **CI (2026-11-29):** `.github/workflows/windows.yml` builds FFmpeg (cached) + the WPF app on GitHub's Windows
+  runners, prints the manual with fresh `--snapshot` screenshots (incl. `settings-loudness`) and commits it back to main;
+  `[publish]` in a main commit message also puts the exe + manual on the `releases` branch; a `v*` tag makes a GitHub
+  release. This session can't push tags or create releases (403), but plain pushes work.
+- **Unverified (Mac):** the WPF and SwiftUI changes were written without a Windows/Mac build (no .NET
   Windows targeting pack or Swift where this was done); core and CLI were built with gcc against
   FFmpeg 6.1 + a compat shim and regress.sh passes (except the DTS auto-stream decode check, which
   also fails without these changes on that FFmpeg). Build both apps and the manual's screenshots on

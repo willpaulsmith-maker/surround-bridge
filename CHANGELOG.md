@@ -11,6 +11,10 @@
   on every channel, whatever the path (upmix, 5.1 pass-through, the 2.0 stream, PCM, AC3, DTS),
   just before the encoder or device. Off, or listening = reference, it is a bit-exact bypass;
   changes ramp in over a few hundred milliseconds. No added latency.
+- The loudness filter follows the ISO 226 curve smoothly: its 29 bands are wider (Q 2.15) and fitted by
+  least squares between the standard's frequencies too, so the response is within 0.3 dB of the curve
+  everywhere from 20 Hz to 12.5 kHz (the first version dipped up to 2.8 dB between bands in the bass).
+  regress "between the bands" checks it.
 - Old bass/treble settings are not carried over. `sbridge`: `--loudness listen=45,...` replaces the
   `bass=`/`treble=` upmix keys. The `bass_db`/`treble_db` fields stay in `PCUpmix` (so
   `core/pc_upmix.*` is still the Player's) but are ignored.

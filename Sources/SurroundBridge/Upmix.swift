@@ -1,8 +1,8 @@
 // Stereo upmix settings. Copied from Surround Player (Sources/SurroundPlayer/Upmix.swift, see
 // SHARED.md): same presets, ranges and "upmix*" UserDefaults keys. The engine does the work
 // (core/pc_upmix.c). Differences: load() takes the default mode (the bridge starts with Music on);
-// tone (bass and treble boost, `upmixBassDb` / `upmixTrebleDb`) is a listening preference kept
-// apart from the presets, so a low-volume loudness curve survives switching modes.
+// the old bass/treble tone controls are gone (the ISO 226 loudness filter, Loudness.swift,
+// replaced them; the PCUpmix fields stay zero so core/pc_upmix.* is still the Player's).
 import Foundation
 import BridgeCore
 
@@ -38,8 +38,6 @@ struct UpmixSettings: Equatable {
     var lfeDb = -6.0            // -40 = no LFE
     var crossoverHz = 100
     var lfeMove = false         // false: copy bass to the sub; true: move it (small speakers)
-    var bassDb = 0.0            // tone: not part of the presets
-    var trebleDb = 0.0
     var rearDelayMs = 10.0
     var rearHighcutHz = 7000    // 0 = off
 
@@ -65,8 +63,8 @@ struct UpmixSettings: Equatable {
     var engine: PCUpmix {
         PCUpmix(enabled: enabled ? 1 : 0, include_video: includeVideo ? 1 : 0, surround_db: Float(surroundDb),
                 center: Float(center), width: Float(width), lfe_db: Float(lfeDb), crossover_hz: Int32(crossoverHz),
-                lfe_move: lfeMove ? 1 : 0, bass_db: Float(bassDb), rear_delay_ms: Float(rearDelayMs),
-                rear_highcut_hz: Int32(rearHighcutHz), treble_db: Float(trebleDb))
+                lfe_move: lfeMove ? 1 : 0, bass_db: 0, rear_delay_ms: Float(rearDelayMs),
+                rear_highcut_hz: Int32(rearHighcutHz), treble_db: 0)
     }
 
     static func load(_ d: UserDefaults, defaultMode: Mode = .off) -> UpmixSettings {
@@ -79,8 +77,6 @@ struct UpmixSettings: Equatable {
         s.lfeDb = d.object(forKey: "upmixLfeDb") as? Double ?? s.lfeDb
         s.crossoverHz = d.object(forKey: "upmixCrossoverHz") as? Int ?? s.crossoverHz
         s.lfeMove = d.object(forKey: "upmixLfeMove") as? Bool ?? s.lfeMove
-        s.bassDb = d.object(forKey: "upmixBassDb") as? Double ?? s.bassDb
-        s.trebleDb = d.object(forKey: "upmixTrebleDb") as? Double ?? s.trebleDb
         s.rearDelayMs = d.object(forKey: "upmixRearDelayMs") as? Double ?? s.rearDelayMs
         s.rearHighcutHz = d.object(forKey: "upmixRearHighcutHz") as? Int ?? s.rearHighcutHz
         return s
@@ -95,8 +91,6 @@ struct UpmixSettings: Equatable {
         d.set(lfeDb, forKey: "upmixLfeDb")
         d.set(crossoverHz, forKey: "upmixCrossoverHz")
         d.set(lfeMove, forKey: "upmixLfeMove")
-        d.set(bassDb, forKey: "upmixBassDb")
-        d.set(trebleDb, forKey: "upmixTrebleDb")
         d.set(rearDelayMs, forKey: "upmixRearDelayMs")
         d.set(rearHighcutHz, forKey: "upmixRearHighcutHz")
     }

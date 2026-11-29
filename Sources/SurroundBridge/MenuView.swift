@@ -143,7 +143,7 @@ struct MeterRow: View {
     }
 }
 
-/// Mode, the four main sliders and tone (the full set, with Advanced, is in Settings ▸ Upmix).
+/// Mode, the four main sliders and loudness (the full set, with Advanced, is in Settings ▸ Upmix).
 struct UpmixQuickControls: View {
     @EnvironmentObject var model: BridgeModel
 
@@ -156,7 +156,7 @@ struct UpmixQuickControls: View {
             if model.upmix.enabled {
                 UpmixSliders(compact: true)
             }
-            ToneSliders(compact: true)
+            LoudnessSliders(compact: true)
         }
     }
 }

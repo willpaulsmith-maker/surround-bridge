@@ -148,28 +148,33 @@ run "$W/lr.flac" "$W/p2.raw" --pcm --no-upmix && {
     [ "${r#* }" = "440.0 660.0" ] && pass "pcm upmix off: stereo, L/R in place (${r#* })" || fail "pcm upmix off: '$r'"
 }
 
-echo "tone: bass and treble shelves (front channels, PCM so no codec in the way)"
-gen "0.1*sin(2*PI*60*t)+0.1*sin(2*PI*1000*t)+0.1*sin(2*PI*12000*t)|0.1*sin(2*PI*60*t)+0.1*sin(2*PI*1000*t)+0.1*sin(2*PI*12000*t)" tones 48000
-run "$W/tones.flac" "$W/t0.raw" --pcm --upmix-set lfe=-40 && t0=$("$PY" -I "$W/tone.py" "$W/t0.raw" 60 1000 12000)
-run "$W/tones.flac" "$W/tt.raw" --pcm --upmix-set lfe=-40,treble=6 && tt=$("$PY" -I "$W/tone.py" "$W/tt.raw" 60 1000 12000)
-run "$W/tones.flac" "$W/tb.raw" --pcm --upmix-set lfe=-40,bass=6 && tb=$("$PY" -I "$W/tone.py" "$W/tb.raw" 60 1000 12000)
-run "$W/tones.flac" "$W/tl.raw" --pcm --upmix-set lfe=-40,bass=9,treble=9 && tl=$("$PY" -I "$W/tone.py" "$W/tl.raw" 60 1000 12000)
-tonecheck() { # name "levels" lo,hi per frequency (dB change from no boost)
+echo "loudness: ISO 226 compensation (front channels, PCM so no codec in the way)"
+# listening 50 dB, reference 83 (the manual's table: +15.0 at 31.5 Hz, +8.9 at 125 Hz, 0 at 1 kHz, -1.3 at 4 kHz, +2.3 at 10 kHz)
+LF="31.5 125 1000 4000 10000"
+LT="0.05*sin(2*PI*31.5*t)+0.05*sin(2*PI*125*t)+0.05*sin(2*PI*1000*t)+0.05*sin(2*PI*4000*t)+0.05*sin(2*PI*10000*t)"
+gen "$LT|$LT" tones 48000
+run "$W/tones.flac" "$W/t0.raw" --pcm --upmix-set lfe=-40 && t0=$("$PY" -I "$W/tone.py" "$W/t0.raw" $LF)
+run "$W/tones.flac" "$W/tt.raw" --pcm --upmix-set lfe=-40 --loudness listen=50,ref=83 && tt=$("$PY" -I "$W/tone.py" "$W/tt.raw" $LF)
+run "$W/tones.flac" "$W/th.raw" --pcm --upmix-set lfe=-40 --loudness listen=50,ref=83,keep=0 && th=$("$PY" -I "$W/tone.py" "$W/th.raw" $LF)
+run "$W/tones.flac" "$W/ts.raw" --pcm --upmix-set lfe=-40 --loudness listen=50,ref=83,strength=50 && ts=$("$PY" -I "$W/tone.py" "$W/ts.raw" $LF)
+run "$W/tones.flac" "$W/tl.raw" --pcm --upmix-set lfe=-40 --loudness listen=50,ref=83,limit=6 && tl=$("$PY" -I "$W/tone.py" "$W/tl.raw" $LF)
+loudcheck() { # name "levels" lo,hi per frequency (dB change from no loudness)
     local r; r=$("$PY" -c '
 import sys
 b = [float(v) for v in sys.argv[1].split()]; x = [float(v) for v in sys.argv[2].split()]
 d = [xi - bi for xi, bi in zip(x, b)]
 ok = all(lo <= di <= hi for di, (lo, hi) in zip(d, [tuple(map(float, r.split(","))) for r in sys.argv[3:]]))
-print(("ok " if ok else "BAD ") + "60 Hz %+.1f, 1 kHz %+.1f, 12 kHz %+.1f dB" % tuple(d))' "$t0" "$2" $3)
+print(("ok " if ok else "BAD ") + "31.5 Hz %+.1f, 125 Hz %+.1f, 1 kHz %+.1f, 4 kHz %+.1f, 10 kHz %+.1f dB" % tuple(d))' "$t0" "$2" $3)
     case "$r" in ok*) pass "$1: ${r#ok }";; *) fail "$1: ${r#BAD }";; esac
 }
 [ -n "${t0:-}" ] && {
-    [ -n "${tt:-}" ] && tonecheck "treble +6 dB" "$tt" "-0.7,0.7 -0.7,0.9 5.0,6.8"
-    [ -n "${tb:-}" ] && tonecheck "bass +6 dB" "$tb" "5.0,6.8 -0.7,0.7 -0.7,0.7"
-    [ -n "${tl:-}" ] && tonecheck "loudness (bass +9, treble +9)" "$tl" "8.0,10.0 -1.0,1.0 8.0,10.0"
+    [ -n "${tt:-}" ] && loudcheck "listening 50 dB (the manual's table)" "$tt" "14.2,15.8 8.2,9.6 -0.5,0.5 -1.9,-0.7 1.6,3.0"
+    [ -n "${th:-}" ] && loudcheck "listening 50 dB, keep level off (headroom: everything down by the largest boost)" "$th" "-1.0,0.5 -7.0,-5.4 -15.8,-14.2 -17.2,-15.9 -13.6,-12.2"
+    [ -n "${ts:-}" ] && loudcheck "strength 50%: half the correction" "$ts" "6.7,8.3 3.7,5.1 -0.5,0.5 -1.2,-0.1 0.6,1.7"
+    [ -n "${tl:-}" ] && loudcheck "max boost/cut 6 dB" "$tl" "5.2,6.8 5.2,6.8 -0.5,0.5 -1.9,-0.7 1.6,3.0"
 }
 
-echo "tone without the upmix: native 5.1 and plain stereo (PCM), and encoded"
+echo "loudness without the upmix: native 5.1 and plain stereo (PCM), and encoded"
 cat > "$W/tonen.py" <<'EOF'
 # level (dB) at given frequencies summed over some channels of an f32le dump, seconds 2..4
 import sys, math
@@ -187,47 +192,55 @@ for f in map(float, sys.argv[4:]):
     out.append('%.2f' % (10 * math.log10(e) if e > 0 else -150))
 print(' '.join(out))
 EOF
-TN="0.1*sin(2*PI*60*t)+0.1*sin(2*PI*1000*t)+0.1*sin(2*PI*12000*t)"
-ff -f lavfi -i "aevalsrc=$TN|$TN|$TN|$TN|$TN|$TN:s=48000:d=6:c=5.1(side)" -t 6 -c:a flac "$W/tn6.flac"
-tone_set() { # label source args channel-count channels
-    local base t b l
-    run "$2" "$W/q0.raw" $3 && base=$("$PY" -I "$W/tonen.py" "$W/q0.raw" $4 $5 60 1000 12000) || return
-    run "$2" "$W/qt.raw" $3 --upmix-set treble=6 && t=$("$PY" -I "$W/tonen.py" "$W/qt.raw" $4 $5 60 1000 12000)
-    run "$2" "$W/qb.raw" $3 --upmix-set bass=6 && b=$("$PY" -I "$W/tonen.py" "$W/qb.raw" $4 $5 60 1000 12000)
-    run "$2" "$W/ql.raw" $3 --upmix-set bass=9,treble=9 && l=$("$PY" -I "$W/tonen.py" "$W/ql.raw" $4 $5 60 1000 12000)
+ff -f lavfi -i "aevalsrc=$LT|$LT|$LT|$LT|$LT|$LT:s=48000:d=6:c=5.1(side)" -t 6 -c:a flac "$W/tn6.flac"
+loud_set() { # label source args channel-count channels
+    local base l
+    run "$2" "$W/q0.raw" $3 && base=$("$PY" -I "$W/tonen.py" "$W/q0.raw" $4 $5 $LF) || return
+    run "$2" "$W/ql.raw" $3 --loudness listen=50,ref=83 && l=$("$PY" -I "$W/tonen.py" "$W/ql.raw" $4 $5 $LF)
     t0=$base
-    [ -n "${t:-}" ] && tonecheck "$1 treble +6 dB" "$t" "-0.7,0.7 -0.7,0.9 5.0,6.8"
-    [ -n "${b:-}" ] && tonecheck "$1 bass +6 dB" "$b" "5.0,6.8 -0.7,0.7 -0.7,0.7"
-    [ -n "${l:-}" ] && tonecheck "$1 loudness (bass +9, treble +9)" "$l" "8.0,10.0 -1.0,1.0 8.0,10.0"
+    [ -n "${l:-}" ] && loudcheck "$1 listening 50 dB" "$l" "14.2,15.8 8.2,9.6 -0.5,0.5 -1.9,-0.7 1.6,3.0"
 }
-tone_set "native 5.1" "$W/tn6.flac" "--pcm" 6 0,1,2,4,5
-tone_set "stereo, upmix off" "$W/tones.flac" "--pcm --no-upmix" 2 0,1
-# flat tone: no graph, bit-identical; boosted: no samples lost or added, channels in place
-run "$W/six.flac" "$W/f0.raw" --pcm && run "$W/six.flac" "$W/f1.raw" --pcm --upmix-set bass=0,treble=0 && {
-    cmp -s "$W/f0.raw" "$W/f1.raw" && pass "tone flat: bit-identical to no tone" || fail "tone flat: output differs"
+loud_set "native 5.1" "$W/tn6.flac" "--pcm" 6 0,1,2,4,5
+loud_set "stereo, upmix off" "$W/tones.flac" "--pcm --no-upmix" 2 0,1
+# off, or listening = reference (nothing to correct): bit-identical; on: no samples lost or added, channels in place
+run "$W/six.flac" "$W/f0.raw" --pcm && run "$W/six.flac" "$W/f1.raw" --pcm --loudness on=0,listen=40 && {
+    cmp -s "$W/f0.raw" "$W/f1.raw" && pass "loudness off: bit-identical" || fail "loudness off: output differs"
 }
-run "$W/six.flac" "$W/f2.raw" --pcm --upmix-set treble=6 && {
-    [ "$(wc -c < "$W/f2.raw")" = "$(wc -c < "$W/f0.raw")" ] && pass "tone: no samples lost or added ($(wc -c < "$W/f2.raw") bytes)" \
-        || fail "tone: $(wc -c < "$W/f2.raw") bytes, want $(wc -c < "$W/f0.raw")"
+run "$W/six.flac" "$W/f3.raw" --pcm --loudness listen=83,ref=83 && {
+    cmp -s "$W/f0.raw" "$W/f3.raw" && pass "listening = reference: bit-identical (nothing to correct)" || fail "listening = reference: output differs"
+}
+run "$W/six.flac" "$W/f2.raw" --pcm --loudness listen=45 && {
+    [ "$(wc -c < "$W/f2.raw")" = "$(wc -c < "$W/f0.raw")" ] && pass "loudness: no samples lost or added ($(wc -c < "$W/f2.raw") bytes)" \
+        || fail "loudness: $(wc -c < "$W/f2.raw") bytes, want $(wc -c < "$W/f0.raw")"
     r=$("$PY" -I "$W/rawfreqs.py" "$W/f2.raw" 6)
-    [ "${r#* }" = "300.0 500.0 700.0 60.0 1100.0 1300.0" ] && pass "tone 5.1: channels in place (${r#* })" || fail "tone 5.1: '$r'"
+    [ "${r#* }" = "300.0 500.0 700.0 60.0 1100.0 1300.0" ] && pass "loudness 5.1: channels in place (${r#* })" || fail "loudness 5.1: '$r'"
+}
+# keep level: a loud bass tone that the boost would push past full scale is soft-limited, never beyond it
+ff -f lavfi -i "aevalsrc=0.9*sin(2*PI*40*t)|0.9*sin(2*PI*40*t):s=48000:d=6" -t 6 -c:a flac "$W/lb.flac"
+run "$W/lb.flac" "$W/lb.raw" --pcm --no-upmix --loudness listen=30,ref=83 && {
+    r=$("$PY" -I -c "
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); x = a[0::2][96000:]
+pk = max(abs(v) for v in x)
+print(('ok ' if 0.95 < pk <= 1.0 else 'BAD ') + 'peak %.4f (0.9 in, +15 dB boost wanted)' % pk)" "$W/lb.raw")
+    case "$r" in ok*) pass "keep level: soft-limited, ${r#ok }";; *) fail "keep level: ${r#BAD }";; esac
 }
 # encoded: 5.1 AC3 (planar float) and DTS (packed s32), and stereo AC3 with the upmix off
-run "$W/six.flac" "$W/e1.spdif" --upmix-set bass=6,treble=6 && stream "tone 5.1 ac3" "$W/e1.spdif" ac3 "5.1(side)" 6144
-run "$W/six.flac" "$W/e2.spdif" --dts --upmix-set bass=6,treble=6 && stream "tone 5.1 dts" "$W/e2.spdif" dts "5.1(side)" 2048
-run "$W/centre.flac" "$W/e3.spdif" --no-upmix --upmix-set bass=6,treble=6 && stream "tone stereo ac3" "$W/e3.spdif" ac3 stereo 6144
-# switched on and off while it runs (real-time input): no click (a filter started cold on a
-# running signal spiked to 2.5x), nothing lost
+run "$W/six.flac" "$W/e1.spdif" --loudness listen=45 && stream "loudness 5.1 ac3" "$W/e1.spdif" ac3 "5.1(side)" 6144
+run "$W/six.flac" "$W/e2.spdif" --dts --loudness listen=45 && stream "loudness 5.1 dts" "$W/e2.spdif" dts "5.1(side)" 2048
+run "$W/centre.flac" "$W/e3.spdif" --no-upmix --loudness listen=45 && stream "loudness stereo ac3" "$W/e3.spdif" ac3 stereo 6144
+# switched on and off while it runs (real-time input): no click, nothing lost
 ff -f lavfi -i "aevalsrc=0.25*sin(2*PI*1000*t)|0.25*sin(2*PI*1000*t):s=48000:d=6" -t 6 -c:a flac "$W/tg.flac"
-run "$W/tg.flac" "$W/tg.raw" --realtime --pcm --no-upmix --upmix-set bass=12,treble=12 --tone-toggle-ms 150 && {
+run "$W/tg.flac" "$W/tg.raw" --realtime --pcm --no-upmix --loudness listen=20,ref=83 --loud-toggle-ms 150 && {
     r=$("$PY" -I -c "
 import sys
 from array import array
 a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); x = a[0::2]
 step = max(abs(x[i] - x[i - 1]) for i in range(1000, len(x)))
 print(('ok ' if abs(len(x) - 288000) <= 1536 and step < 0.05 else 'BAD ') + '%d frames, largest step %.4f (the sine alone: 0.033)' % (len(x), step))" "$W/tg.raw")
-    n=$(grep -o '^tone toggles: [0-9]*' "$W/log.txt" | grep -o '[0-9]*$')
-    case "$r" in ok*) pass "tone toggled live ${n}x: ${r#ok }";; *) fail "tone toggled live: ${r#BAD }";; esac
+    n=$(grep -o '^loudness toggles: [0-9]*' "$W/log.txt" | grep -o '[0-9]*$')
+    case "$r" in ok*) pass "loudness toggled live ${n}x: ${r#ok }";; *) fail "loudness toggled live: ${r#BAD }";; esac
 }
 
 echo "more than 2 input channels pass through (upmix on, so nothing is upmixed), speakers kept"
@@ -252,7 +265,7 @@ tones sevenone 7.1 FL=300 FR=500 FC=700 LFE=60 BL=1500 BR=1700 SL=1100 SR=1300
 passthru "3.0 input (pcm)" three "300.0 500.0 700.0 - - -"
 passthru "quad input, back pair to the surrounds (pcm)" quad "300.0 500.0 - - 1100.0 1300.0"
 passthru "5.0 input (pcm)" five "300.0 500.0 700.0 - 1100.0 1300.0"
-passthru "5.0 input with tone (pcm)" five "300.0 500.0 700.0 - 1100.0 1300.0" --upmix-set bass=6,treble=6
+passthru "5.0 input with loudness (pcm)" five "300.0 500.0 700.0 - 1100.0 1300.0" --loudness listen=45
 run "$W/sevenone.flac" "$W/p8.raw" --pcm && {
     r=$("$PY" -I "$W/rawfreqs.py" "$W/p8.raw" 8)
     [ "${r#* }" = "300.0 500.0 700.0 60.0 1500.0 1700.0 1100.0 1300.0" ] && pass "7.1 input stays 7.1 (pcm): ${r#* }" || fail "7.1 input (pcm): '${r#* }'"
@@ -304,7 +317,7 @@ auto_check() { # label raw
 run "$W/auto.flac" "$W/au.raw" --pcm && auto_check "auto pcm" "$W/au.raw"
 run "$W/auto.flac" "$W/au.spdif" && { ff -f spdif -i "$W/au.spdif" -f f32le "$W/au3.raw"; auto_check "auto ac3" "$W/au3.raw"; }
 run "$W/auto.flac" "$W/ad.spdif" --dts && { ff -f spdif -i "$W/ad.spdif" -f f32le "$W/aud.raw"; auto_check "auto dts" "$W/aud.raw"; }
-run "$W/auto.flac" "$W/at.raw" --pcm --upmix-set bass=6,treble=6 && auto_check "auto pcm with tone" "$W/at.raw"
+run "$W/auto.flac" "$W/at.raw" --pcm --loudness listen=45 && auto_check "auto pcm with loudness" "$W/at.raw"
 ff -f lavfi -i "aevalsrc=0.2*sin(2*PI*1000*t)|0.2*sin(2*PI*1000*t)|0|0|0|0:s=48000:d=6:c=5.1(side)" -t 6 -c:a flac -sample_fmt s32 "$W/auto2.flac"
 run "$W/auto2.flac" "$W/a2.raw" --pcm && {
     r=$("$PY" -I "$W/seg.py" "$W/a2.raw" 6 0.2 2)

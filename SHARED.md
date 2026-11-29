@@ -21,6 +21,14 @@ library repo (git submodule) instead.
 | `Sources/SurroundBridge/Upmix.swift` | `Sources/SurroundPlayer/Upmix.swift` (1.3.2) | `import BridgeCore`; no PlayerModel extension; `load(_:defaultMode:)` |
 | `Sources/SurroundBridge/SettingsView.swift` (`UpmixBindings`, `UpmixSliders`) | `SettingsView.swift`'s upmix section | split into reusable views (menu + settings) |
 
+## Bridge-only: ISO 226 loudness (2026-11-29)
+
+`core/pc_loudness.c/.h` is new here (not in Surround Player) and replaces the bass/treble tone path
+in `bridge.c` (`tone_fifo`, `pc_tone_create` use). `core/pc_upmix.*` is untouched, so it is still the
+Player's file; `bridge.c` zeroes `PCUpmix.bass_db/treble_db`. `bridge.h` gains `PCLoudness` and
+`sb_bridge_set_loudness`. The Windows APO that shares the maths:
+github.com/willpaulsmith-maker/iso226-loudness-eq.
+
 ## Fixes made here first (to carry over)
 
 - **2026-11-20, DTS + upmix:** FFmpeg's DTS encoder has no 5.1 with back surrounds, so the upmix

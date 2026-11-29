@@ -79,6 +79,15 @@ final class BridgeModel: ObservableObject {
         }
     }
 
+    /// ISO 226 loudness compensation (replaced the bass/treble tone controls): applied live, ramped in the engine.
+    @Published var loudness = LoudnessSettings.load(defaults) {
+        didSet {
+            guard loudness != oldValue else { return }
+            loudness.save(d)
+            pushLoudness()
+        }
+    }
+
     // status
     @Published private(set) var state = State.off {
         didSet { if Self.debug && state != oldValue { FileHandle.standardError.write("[bridge] state: \(state) — \(statusLine)\n".data(using: .utf8)!) } }
@@ -98,6 +107,7 @@ final class BridgeModel: ObservableObject {
 
     private init() {
         pushUpmix()
+        pushLoudness()
         refreshDevices()
         restoreOutputAfterCrash()
         listeners = AudioSystem.watch { [weak self] in MainActor.assumeIsolated { self?.devicesChanged() } }
@@ -256,6 +266,12 @@ final class BridgeModel: ObservableObject {
     func shutdown() {
         restoreOutput()
         queue.sync { sb_bridge_stop(bridge) }
+    }
+
+    private func pushLoudness() {
+        var l = loudness.engine
+        let bridge = self.bridge
+        queue.async { sb_bridge_set_loudness(bridge, &l) }
     }
 
     private func pushUpmix() {

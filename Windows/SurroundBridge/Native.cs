@@ -35,10 +35,23 @@ internal static unsafe class Native
         public float lfe_db;
         public int crossover_hz;
         public int lfe_move;
-        public float bass_db;
+        public float bass_db;           // the old tone shelves: kept for the layout, the bridge ignores them
         public float rear_delay_ms;
         public int rear_highcut_hz;
-        public float treble_db;         // 0..12 dB high-shelf (6 kHz), added in Mac 1.2.0
+        public float treble_db;         // (the loudness filter replaced them)
+    }
+
+    /// ISO 226 loudness compensation (core/include/bridge.h PCLoudness): seven ints.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PCLoudness
+    {
+        public int enabled;
+        public int listen_db;
+        public int ref_db;
+        public int strength_pct;
+        public int limit_db;
+        public int extrapolate;
+        public int keep_level;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -86,6 +99,7 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int sb_bridge_start(IntPtr b, ref SBConfig cfg, byte* err, int errlen);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_stop(IntPtr b);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_upmix(IntPtr b, ref PCUpmix u);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_loudness(IntPtr b, ref PCLoudness l);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_status(IntPtr b, out SBStatus st);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int sb_list_inputs([Out] PCDevice[] o, int max);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int sb_list_outputs([Out] PCDevice[] o, int max);

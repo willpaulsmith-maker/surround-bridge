@@ -81,9 +81,9 @@ struct UpmixSettingsView: View {
                 note("Changes apply while it plays. Sound that's already 5.1 (from apps that output it) isn't upmixed.")
             } header: { Text("Stereo Upmix") }
             Section {
-                ToneSliders(compact: false)
-                note("Turn both up for listening at low volume: quiet sound loses bass first, and treble too, to the ear (the Fletcher-Munson curves). It works on everything: upmixed stereo, plain stereo with the upmix off and 5.1 from apps that output it, before the sound goes to any output. Tone stays as you set it when you change the upmix mode.")
-            } header: { Text("Tone") }
+                LoudnessSliders(compact: false)
+                note("Quiet sound loses bass first, and treble too, to the ear (the ISO 226 equal-loudness curves, the modern Fletcher-Munson). Set Listening to roughly how loud it is at your ears (a phone sound meter helps) and the filter adds back what the ear is missing compared with the Reference level, where the music sounds right. It works on everything: upmixed stereo, plain stereo with the upmix off and 5.1 from apps that output it, on every channel, before the sound goes to any output. It stays as you set it when you change the upmix mode.")
+            } header: { Text("Loudness") }
         }
         .formStyle(.grouped)
     }
@@ -126,33 +126,50 @@ struct UpmixBindings {
     }
 }
 
-/// Bass and treble boost: shelves at 100 Hz and 6 kHz on everything, upmixed or not (the engine
-/// runs them on stereo with the upmix off and on multichannel input too). Not part of the presets.
-struct ToneSliders: View {
+/// ISO 226 loudness compensation (replaced the bass/treble tone sliders): a switch and the
+/// listening level in the menu (compact), everything in Settings. Not part of the upmix presets.
+struct LoudnessSliders: View {
     @EnvironmentObject var model: BridgeModel
     let compact: Bool
 
+    /// A whole-number setting as a slider binding.
+    private func int(_ kp: WritableKeyPath<LoudnessSettings, Int>) -> Binding<Double> {
+        let model = self.model
+        return Binding(get: { MainActor.assumeIsolated { Double(model.loudness[keyPath: kp]) } },
+                       set: { v in MainActor.assumeIsolated { model.loudness[keyPath: kp] = Int(v.rounded()) } })
+    }
+
+    private func flag(_ kp: WritableKeyPath<LoudnessSettings, Bool>) -> Binding<Bool> {
+        let model = self.model
+        return Binding(get: { MainActor.assumeIsolated { model.loudness[keyPath: kp] } },
+                       set: { v in MainActor.assumeIsolated { model.loudness[keyPath: kp] = v } })
+    }
+
     var body: some View {
-        let b = UpmixBindings(model: model)
+        let on = model.loudness.enabled
         Group {
-            ToneRow(title: "Bass boost", value: b.up(\.bassDb, custom: false), compact: compact)
-            ToneRow(title: "Treble boost", value: b.up(\.trebleDb, custom: false), compact: compact)
+            Toggle("Loudness compensation (ISO 226)", isOn: flag(\.enabled))
+                .help("Puts back the bass and treble the ear loses at low volume (the Fletcher-Munson curves).")
+            row(compact ? "Listening" : "Listening level", int(\.listenDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }
+                .disabled(!on)
+            if !compact {
+                row("Reference level", int(\.refDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }.disabled(!on)
+                row("Strength", int(\.strengthPct), 0...100, step: 1) { "\(Int($0))%" }.disabled(!on)
+                row("Max boost / cut", int(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }.disabled(!on)
+                Toggle("Keep overall level (peaks are soft-limited)", isOn: flag(\.keepLevel)).disabled(!on)
+                Toggle("Extend beyond the standard's range (20-90 phon)", isOn: flag(\.extrapolate)).disabled(!on)
+            }
         }
     }
-}
 
-private struct ToneRow: View {
-    let title: String
-    let value: Binding<Double>
-    let compact: Bool
-    var body: some View {
+    private func row(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, step: Double,
+                     _ label: @escaping (Double) -> String) -> some View {
         HStack {
-            if compact { Text(title.replacingOccurrences(of: " boost", with: "")).font(.caption).frame(width: 78, alignment: .leading) }
-            Slider(value: value, in: 0...12, step: 0.5) { if !compact { Text(title) } }
+            if compact { Text(title).font(.caption).frame(width: 78, alignment: .leading) }
+            Slider(value: value, in: range, step: step) { if !compact { Text(title) } }
                 .controlSize(compact ? .small : .regular)
-            Text(value.wrappedValue < 0.25 ? "Off" : String(format: "+%.1f dB", value.wrappedValue))
-                .font(compact ? .caption : .body).monospacedDigit()
-                .frame(width: compact ? 70 : 84, alignment: .trailing)
+            Text(label(value.wrappedValue)).font(compact ? .caption : .body).monospacedDigit()
+                .frame(width: compact ? 84 : 96, alignment: .trailing)
         }
     }
 }

@@ -6,6 +6,25 @@ Sister project of Surround Player (`~/code/music_player`, github smithtopher/Sur
 shares the output, upmix and encode code (copied, see SHARED.md). README.md is the user-facing doc,
 docs/PLAN.md the roadmap.
 
+## Loudness (ISO 226) replaces tone (2026-11-29)
+- `core/pc_loudness.c/.h`: the 29-band peaking-biquad cascade (Q 4.32) fitted to ISO 226 (gain =
+  deviation(listen) - deviation(ref), x strength, clamped to the limit), run on the finished output
+  in `bridge.c` `loud_apply` (called from `send_bursts`/`send_pcm`, before `update_out_peaks`, so every
+  path, the 2.0 stream and the meters see it). `PCLoudness` / `sb_bridge_set_loudness` in bridge.h.
+  Off or listen = ref -> no biquads -> bit-exact bypass; keep_level soft-clips above 0.95 (tanh), else
+  a preamp cut by the cascade's peak. Parameters ramp per call (listen/ref 2 dB, strength 5%, limit
+  2 dB) with a warm-started 16-iteration refit; the first call after start / `pcm_reopen` takes the
+  targets directly. Bands keep their filter state slot as bands come and go. The old shelves are
+  gone from bridge.c; `PCUpmix.bass_db/treble_db` remain (zeroed) so pc_upmix.* stays the Player's.
+- Apps: Windows `Loudness.cs`, `LoudnessSliders.xaml`, `BridgeModel` loudness props; Mac `Loudness.swift`,
+  `LoudnessSliders` (SettingsView.swift). Tests: regress.sh "loudness" sections; `sbridge --loudness`.
+- **Unverified:** the WPF and SwiftUI changes were written without a Windows/Mac build (no .NET
+  Windows targeting pack or Swift where this was done); core and CLI were built with gcc against
+  FFmpeg 6.1 + a compat shim and regress.sh passes (except the DTS auto-stream decode check, which
+  also fails without these changes on that FFmpeg). Build both apps and the manual's screenshots on
+  the real machines. Docs: docs/manual/manual.html chapter 6 text is updated; screenshots and PDF
+  still show the old tone sliders until `scripts\make_manual.ps1` is rerun.
+
 ## Status (2026-11-23: Mac 1.2.0 adds multichannel PCM and treble boost, see "Pipeline decisions")
 - **1.0.0: menu-bar app + installer** (`Sources/SurroundBridge`, `scripts/make_installer.sh`). Built and
   inspected; the running path of the app (switch on → DD 5.1 to the TV) is **not yet tested in the
@@ -243,7 +262,7 @@ scripts/build_ffmpeg*.sh   same as Surround Player's (static 9.0.2, avfilter wit
   - Windows (1.1.0): "Multichannel PCM" in the Format list (`Options.Codecs`, `BridgeModel.IsPcm`;
     the bitrate row hides). Live 2026-11-23, VB-Cable → the Samsung over NVIDIA HDMI: exclusive 6 ch
     int 24-bit (in 32) 48 kHz accepted, ~107 ms estimated; 6 gaps in the first ~8 s, none after.
-- **Tone (`PCUpmix.treble_db`, Mac 1.2.0):** a treble high shelf (6 kHz) next to the bass shelf
+- **Tone (`PCUpmix.treble_db`, Mac 1.2.0) — REMOVED 2026-11-29, replaced by the ISO 226 loudness filter above; kept for history:** a treble high shelf (6 kHz) next to the bass shelf
   (100 Hz), both before the surround filter.
   - **Without the upmix too (Windows 1.2.0, 2026-11-23):** multichannel input and stereo with the
     upmix off go through `pc_tone_create` (pc_upmix.c, back from Surround Player 1.4.0): bass →

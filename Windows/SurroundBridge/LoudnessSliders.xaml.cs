@@ -1,0 +1,34 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace SurroundBridge;
+
+public partial class LoudnessSliders : UserControl
+{
+    public static readonly DependencyProperty CompactProperty =
+        DependencyProperty.Register(nameof(Compact), typeof(bool), typeof(LoudnessSliders),
+                                    new PropertyMetadata(false, (d, _) => ((LoudnessSliders)d).Layout()));
+
+    /// Compact: the menu's layout (the tick-box and the Listening slider); otherwise Settings' (everything).
+    public bool Compact { get => (bool)GetValue(CompactProperty); set => SetValue(CompactProperty, value); }
+
+    public LoudnessSliders()
+    {
+        InitializeComponent();
+        Layout();
+    }
+
+    private void Layout()
+    {
+        var more = Compact ? Visibility.Collapsed : Visibility.Visible;
+        foreach (UIElement e in new UIElement[] { RefTitle, RefSlider, RefValue, StrengthTitle, StrengthSlider, StrengthValue,
+                                                  LimitTitle, LimitSlider, LimitValue, Options })
+            e.Visibility = more;
+        var h = Compact ? new GridLength(0) : new GridLength(30);
+        RefRow.Height = StrengthRow.Height = LimitRow.Height = h;
+        OptionsRow.Height = Compact ? new GridLength(0) : GridLength.Auto;
+        ListenTitle.Text = Compact ? "Listening" : "Listening level";
+        LabelCol.Width = new GridLength(Compact ? 88 : 140);
+        ValueCol.Width = new GridLength(Compact ? 84 : 92);
+    }
+}

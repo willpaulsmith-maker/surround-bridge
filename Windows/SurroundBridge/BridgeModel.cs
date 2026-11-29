@@ -71,6 +71,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
         s = Settings.Load();
         bridge = Native.sb_bridge_create();
         PushUpmix();
+        PushLoudness();
         RefreshDevices();
         if (autostart) RestoreOutputAfterCrash();
 
@@ -179,8 +180,8 @@ public sealed class BridgeModel : INotifyPropertyChanged
     {
         foreach (var n in new[] { nameof(Upmix), nameof(UpmixMode), nameof(UpmixBlurb), nameof(UpmixEnabled), nameof(SurroundSlider),
                                   nameof(CenterSlider), nameof(WidthSlider), nameof(LfeSlider), nameof(CrossoverHz), nameof(LfeMove),
-                                  nameof(BassDb), nameof(TrebleDb), nameof(TrebleLabel), nameof(RearDelayMs), nameof(RearHighcutHz), nameof(SurroundLabel), nameof(CenterLabel),
-                                  nameof(WidthLabel), nameof(LfeLabel), nameof(BassLabel), nameof(RearDelayLabel), nameof(StatusLine) })
+                                  nameof(RearDelayMs), nameof(RearHighcutHz), nameof(SurroundLabel), nameof(CenterLabel),
+                                  nameof(WidthLabel), nameof(LfeLabel), nameof(RearDelayLabel), nameof(StatusLine) })
             Changed(n);
     }
 
@@ -216,9 +217,6 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public double LfeSlider { get => DbIn(s.upmix.LfeDb); set { if (DbOut(value) != s.upmix.LfeDb) Edit(u => u with { LfeDb = DbOut(value) }); } }
     public int CrossoverHz { get => s.upmix.CrossoverHz; set { if (value != s.upmix.CrossoverHz) Edit(u => u with { CrossoverHz = value }); } }
     public bool LfeMove { get => s.upmix.LfeMove; set { if (value != s.upmix.LfeMove) Edit(u => u with { LfeMove = value }); } }
-    // tone: not part of the presets, so changing it keeps the mode
-    public double BassDb { get => s.upmix.BassDb; set { var v = Math.Round(value * 2) / 2; if (v != s.upmix.BassDb) Upmix = s.upmix with { BassDb = v }; } }
-    public double TrebleDb { get => s.upmix.TrebleDb; set { var v = Math.Round(value * 2) / 2; if (v != s.upmix.TrebleDb) Upmix = s.upmix with { TrebleDb = v }; } }
     public double RearDelayMs { get => s.upmix.RearDelayMs; set { var v = Math.Round(value); if (v != s.upmix.RearDelayMs) Edit(u => u with { RearDelayMs = v }); } }
     public int RearHighcutHz { get => s.upmix.RearHighcutHz; set { if (value != s.upmix.RearHighcutHz) Edit(u => u with { RearHighcutHz = value }); } }
 
@@ -227,8 +225,6 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public string LfeLabel => Db(s.upmix.LfeDb);
     public string CenterLabel => s.upmix.Center < 0.05 ? "Phantom" : s.upmix.Center > 0.95 ? "Locked" : $"{s.upmix.Center * 100:0}%";
     public string WidthLabel => Math.Abs(s.upmix.Width - 0.5) < 0.01 ? "As recorded" : $"{s.upmix.Width * 100:0}%";
-    public string BassLabel => s.upmix.BassDb < 0.25 ? "Off" : $"+{s.upmix.BassDb:0.0} dB";
-    public string TrebleLabel => s.upmix.TrebleDb < 0.25 ? "Off" : $"+{s.upmix.TrebleDb:0.0} dB";
     public string RearDelayLabel => s.upmix.RearDelayMs < 0.5 ? "Off" : $"{s.upmix.RearDelayMs:0} ms";
 
     private void PushUpmix()
@@ -236,6 +232,43 @@ public sealed class BridgeModel : INotifyPropertyChanged
         var u = s.upmix.Engine;
         var b = bridge;
         queue.Post(() => Native.sb_bridge_set_upmix(b, ref u));
+    }
+
+    // ------------------------------------------------------------------ loudness (ISO 226)
+
+    public LoudnessSettings Loudness
+    {
+        get => s.loudness;
+        private set
+        {
+            if (s.loudness == value) return;
+            s.loudness = value;
+            s.Save();
+            PushLoudness();
+            foreach (var n in new[] { nameof(Loudness), nameof(LoudEnabled), nameof(ListenDb), nameof(RefDb), nameof(StrengthPct), nameof(LimitDb),
+                                      nameof(LoudExtrapolate), nameof(LoudKeepLevel), nameof(ListenLabel), nameof(RefLabel), nameof(StrengthLabel), nameof(LimitLabel) })
+                Changed(n);
+        }
+    }
+
+    // applied live, ramped in the engine; the sliders are whole numbers
+    public bool LoudEnabled { get => s.loudness.Enabled; set { if (value != s.loudness.Enabled) Loudness = s.loudness with { Enabled = value }; } }
+    public double ListenDb { get => s.loudness.ListenDb; set { var v = (int)Math.Round(value); if (v != s.loudness.ListenDb) Loudness = s.loudness with { ListenDb = v }; } }
+    public double RefDb { get => s.loudness.RefDb; set { var v = (int)Math.Round(value); if (v != s.loudness.RefDb) Loudness = s.loudness with { RefDb = v }; } }
+    public double StrengthPct { get => s.loudness.StrengthPct; set { var v = (int)Math.Round(value); if (v != s.loudness.StrengthPct) Loudness = s.loudness with { StrengthPct = v }; } }
+    public double LimitDb { get => s.loudness.LimitDb; set { var v = (int)Math.Round(value); if (v != s.loudness.LimitDb) Loudness = s.loudness with { LimitDb = v }; } }
+    public bool LoudExtrapolate { get => s.loudness.Extrapolate; set { if (value != s.loudness.Extrapolate) Loudness = s.loudness with { Extrapolate = value }; } }
+    public bool LoudKeepLevel { get => s.loudness.KeepLevel; set { if (value != s.loudness.KeepLevel) Loudness = s.loudness with { KeepLevel = value }; } }
+    public string ListenLabel => $"{s.loudness.ListenDb} dB SPL";
+    public string RefLabel => $"{s.loudness.RefDb} dB SPL";
+    public string StrengthLabel => $"{s.loudness.StrengthPct}%";
+    public string LimitLabel => $"{s.loudness.LimitDb} dB";
+
+    private void PushLoudness()
+    {
+        var l = s.loudness.Engine;
+        var b = bridge;
+        queue.Post(() => Native.sb_bridge_set_loudness(b, ref l));
     }
 
     // ------------------------------------------------------------------ status

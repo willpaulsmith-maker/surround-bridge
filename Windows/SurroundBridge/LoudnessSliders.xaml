@@ -1,0 +1,61 @@
+<!-- ISO 226 loudness compensation (replaces the old bass/treble tone sliders): a tick-box and the
+     listening level in the menu (Compact), the full set in Settings ▸ Upmix ▸ Loudness.
+     DataContext: BridgeModel. -->
+<UserControl x:Class="SurroundBridge.LoudnessSliders"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="LabelCol" Width="88" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="ValueCol" Width="92" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="30" />
+            <RowDefinition Height="30" />
+            <RowDefinition x:Name="RefRow" Height="30" />
+            <RowDefinition x:Name="StrengthRow" Height="30" />
+            <RowDefinition x:Name="LimitRow" Height="30" />
+            <RowDefinition x:Name="OptionsRow" Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <CheckBox x:Name="EnableBox" Grid.ColumnSpan="3" VerticalAlignment="Center" IsChecked="{Binding LoudEnabled}"
+                  Content="Loudness compensation (ISO 226)"
+                  ToolTip="Puts back the bass and treble the ear loses at low volume (the Fletcher-Munson curves)." />
+
+        <TextBlock x:Name="ListenTitle" Grid.Row="1" Text="Listening" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+        <Slider Grid.Row="1" Grid.Column="1" Minimum="10" Maximum="120" TickFrequency="1" SmallChange="1" LargeChange="5"
+                Value="{Binding ListenDb}" IsEnabled="{Binding LoudEnabled}"
+                ToolTip="How loud it is at your ears, in dB SPL (about 40-50 quiet, 60-70 relaxed, 80+ loud)."
+                AutomationProperties.Name="Listening level" />
+        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ListenLabel}" Style="{StaticResource ValueText}" />
+
+        <TextBlock x:Name="RefTitle" Grid.Row="2" Text="Reference level" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+        <Slider x:Name="RefSlider" Grid.Row="2" Grid.Column="1" Minimum="10" Maximum="120" TickFrequency="1" SmallChange="1" LargeChange="5"
+                Value="{Binding RefDb}" IsEnabled="{Binding LoudEnabled}"
+                ToolTip="The level at which the music sounds balanced, so no correction is needed (83 dB is the cinema / studio reference)."
+                AutomationProperties.Name="Reference level" />
+        <TextBlock x:Name="RefValue" Grid.Row="2" Grid.Column="2" Text="{Binding RefLabel}" Style="{StaticResource ValueText}" />
+
+        <TextBlock x:Name="StrengthTitle" Grid.Row="3" Text="Strength" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+        <Slider x:Name="StrengthSlider" Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="10"
+                Value="{Binding StrengthPct}" IsEnabled="{Binding LoudEnabled}"
+                ToolTip="Scales the whole correction. 50% applies half of the calculated boost and cut."
+                AutomationProperties.Name="Strength" />
+        <TextBlock x:Name="StrengthValue" Grid.Row="3" Grid.Column="2" Text="{Binding StrengthLabel}" Style="{StaticResource ValueText}" />
+
+        <TextBlock x:Name="LimitTitle" Grid.Row="4" Text="Max boost / cut" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+        <Slider x:Name="LimitSlider" Grid.Row="4" Grid.Column="1" Minimum="3" Maximum="30" TickFrequency="1" SmallChange="1" LargeChange="3"
+                Value="{Binding LimitDb}" IsEnabled="{Binding LoudEnabled}"
+                ToolTip="The largest boost or cut at any frequency. Lower it if your speakers can't take a big bass boost."
+                AutomationProperties.Name="Maximum boost or cut" />
+        <TextBlock x:Name="LimitValue" Grid.Row="4" Grid.Column="2" Text="{Binding LimitLabel}" Style="{StaticResource ValueText}" />
+
+        <StackPanel x:Name="Options" Grid.Row="5" Grid.ColumnSpan="3" Margin="0,6,0,0">
+            <CheckBox Content="Keep overall level (peaks are soft-limited)" IsChecked="{Binding LoudKeepLevel}" IsEnabled="{Binding LoudEnabled}"
+                      ToolTip="Ticked: the volume stays where it was and only peaks near full scale are limited. Unticked: the volume is lowered by the size of the largest boost, which can never clip." />
+            <CheckBox Content="Extend beyond the standard's range (20-90 phon)" IsChecked="{Binding LoudExtrapolate}" IsEnabled="{Binding LoudEnabled}" Margin="0,6,0,0"
+                      ToolTip="ISO 226 only covers 20 to 90 phon. Ticked, the formula is extended over the whole 10-120 dB range." />
+        </StackPanel>
+    </Grid>
+</UserControl>

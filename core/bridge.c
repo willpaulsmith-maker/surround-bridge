@@ -5,6 +5,7 @@
 #include "bridge.h"
 #include "pc_capture.h"
 #include "pc_encode.h"
+#include "pc_loudness.h"
 #include "pc_output.h"
 #include "pc_platform.h"
 #include "pc_upmix.h"
@@ -63,10 +64,10 @@ struct SBBridge {
     PCUpmixer *um;
     int um_gen;
     _Atomic int upmixing;                // now: the upmix's output is what goes out
-    AVAudioFifo *um_out, *tone_out;      // where the upmix / tone graphs deliver (b->fifo, or auto's)
+    AVAudioFifo *um_out, *pass_out;      // where the upmix / the pass-through deliver (b->fifo, or auto's)
     // auto (more than 2 input channels with the upmix on): Windows mixes every app into the
     // cable's format, so the channel count can't tell stereo from 5.1; the audio does. Both paths
-    // run all the time (the upmix on FL/FR, pass-through with tone on everything) and the one
+    // run all the time (the upmix on FL/FR, pass-through of everything) and the one
     // that goes out crossfades over FADE samples when the content changes.
     int autodetect, decided, fl, fr;
     // auto stream (more than 2 input channels, upmix off, Dolby Digital / DTS): what plays decides
@@ -87,10 +88,11 @@ struct SBBridge {
     SwrContext *remix;                   // 48 kHz input layout (fltp) -> the output's layout
     AVAudioFifo *fifo_up, *fifo_pass;
     uint8_t **mix_a, **mix_b;            // MIX_MAX samples each, b->fmt, the output's layout
-    // tone (bass/treble) for what isn't upmixed (multichannel input, or stereo with the upmix off)
-    PCUpmixer *tone;                     // NULL while tone is flat (straight through, bit-exact)
-    int tone_gen;                        // upmix_gen it was set up for; -1: the stream's start
-    PCUpmix tone_want, tone_now;         // the settings, and what the graph has (ramping toward them)
+    // ISO 226 loudness compensation on the finished output (worker only, except the settings)
+    PCLoud *loud;
+    PCLoudness loudness;                 // the settings (under `lock`)
+    _Atomic int loud_gen;
+    int loud_gen_seen;
     AVAudioFifo *fifo;
     AVChannelLayout enc_layout;
     int64_t comp_next;                   // output sample count of the next drift update
@@ -124,6 +126,8 @@ SBBridge *sb_bridge_create(void) {
     b->upmix = (PCUpmix){ .enabled = 1, .include_video = 1, .surround_db = -3, .center = 0.4f, .width = 0.55f,
                           .lfe_db = -6, .crossover_hz = 100, .lfe_move = 0, .bass_db = 0, .rear_delay_ms = 10,
                           .rear_highcut_hz = 7000 };
+    b->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
+                                .extrapolate = 1, .keep_level = 1 };
     return b;
 }
 
@@ -143,11 +147,37 @@ void sb_bridge_set_upmix(SBBridge *b, const PCUpmix *u) {
     atomic_fetch_add(&b->upmix_gen, 1);
 }
 
+void sb_bridge_set_loudness(SBBridge *b, const PCLoudness *l) {
+    PCLoudness v = *l;
+    pc_loudness_sanitize(&v);
+    pc_mutex_lock(&b->lock);
+    b->loudness = v;
+    pc_mutex_unlock(&b->lock);
+    atomic_fetch_add(&b->loud_gen, 1);
+}
+
 static PCUpmix upmix_settings(SBBridge *b) {
     pc_mutex_lock(&b->lock);
     PCUpmix u = b->upmix;
     pc_mutex_unlock(&b->lock);
+    u.bass_db = u.treble_db = 0;   // the old tone shelves are gone (core/pc_upmix.* is the Player's, so the fields stay)
     return u;
+}
+
+// The loudness stage on `n` frames about to go to the encoder / device (b->fmt, the output layout).
+static void loud_apply(SBBridge *b, uint8_t **d, int n) {
+    if (!b->loud) return;
+    int gen = atomic_load(&b->loud_gen);
+    if (gen != b->loud_gen_seen) {
+        b->loud_gen_seen = gen;
+        pc_mutex_lock(&b->lock);
+        PCLoudness l = b->loudness;
+        pc_mutex_unlock(&b->lock);
+        pc_loud_set(b->loud, &l);
+    }
+    int f = b->fmt == AV_SAMPLE_FMT_FLTP ? PC_LOUD_FLTP : b->fmt == AV_SAMPLE_FMT_FLT ? PC_LOUD_FLT
+          : b->fmt == AV_SAMPLE_FMT_S32 ? PC_LOUD_S32 : -1;
+    if (f >= 0) pc_loud_process(b->loud, (void **)d, n, b->enc_layout.nb_channels, f);
 }
 
 int sb_list_inputs(PCDevice *out, int max) {
@@ -326,6 +356,7 @@ static int send_pcm(SBBridge *b, int serial) {
     uint8_t **tmp = NULL;
     if (av_samples_alloc_array_and_samples(&tmp, NULL, ch, n, AV_SAMPLE_FMT_FLT, 0) < 0) return -1;
     av_audio_fifo_read(b->fifo, (void **)tmp, n);
+    loud_apply(b, tmp, n);
     update_out_peaks(b, tmp, n);
     int r = pc_out_write(b->out, tmp[0], n * ch * (int)sizeof(float), NAN, &b->out_serial, serial) < 0 ? -1 : 0;
     if (r == 0) b->out_samples += n;
@@ -345,6 +376,7 @@ static int send_bursts(SBBridge *b, int serial) {
     int r = 0, ch = b->enc_layout.nb_channels;
     while (av_audio_fifo_size(b->fifo) >= fs) {
         av_audio_fifo_read(b->fifo, (void **)tmp, fs);
+        loud_apply(b, tmp, fs);
         update_out_peaks(b, tmp, fs);
         for (int c = 0; c < nplanes; c++) planes[c] = tmp[c];
         const uint8_t *burst = NULL;
@@ -370,70 +402,15 @@ static int send_bursts(SBBridge *b, int serial) {
     return r;
 }
 
-#define TONE_RAMP_DB 1.0f   // per worker chunk (~21 ms): 0 -> 12 dB in a quarter of a second
 #define AUTO_SILENT 3.2e-5f // auto: below this (-90 dBFS) a channel counts as silent (Windows
                             // fills the channels a stereo app doesn't have with exact zeros)
 #define AUTO_HOLD (3 * 48000)   // auto: FL/FR only for this long -> stereo, upmix it
 #define FADE 2048           // auto: crossfade between the paths (43 ms)
 #define MIX_MAX 4096
 
-static float tone_step(float now, float want) {
-    return fabsf(want - now) <= TONE_RAMP_DB ? want : now + (want > now ? TONE_RAMP_DB : -TONE_RAMP_DB);
-}
-
-static void tone_pull(SBBridge *b) {
-    AVFrame *f = av_frame_alloc();
-    if (!f) return;
-    while (pc_upmix_receive(b->tone, f) >= 0) {
-        av_audio_fifo_write(b->tone_out, (void **)f->extended_data, f->nb_samples);
-        av_frame_unref(f);
-    }
-    av_frame_free(&f);
-}
-
-// Tone ramped back to flat, or the end of a file input: let the graph's last samples out.
-static void tone_end(SBBridge *b) {
-    if (!b->tone) return;
-    if (pc_upmix_end(b->tone) == 0) tone_pull(b);
-    pc_upmix_free(&b->tone);
-}
-
-// What isn't upmixed: the tone shelves when they boost anything (same filters as the upmix's,
-// in the output's own layout; no latency apart from the limiter's 5 ms lookahead), else
-// straight into the fifo. Mid-stream the graph starts flat and ramps a step per chunk to the
-// settings, since a filter started cold on a running signal clicks (Surround Player 1.4.0).
-static int tone_fifo(SBBridge *b, uint8_t **data, int n) {
-    int gen = atomic_load(&b->upmix_gen), created = 0;
-    if (gen != b->tone_gen) {
-        int fresh = b->tone_gen == -1;
-        b->tone_gen = gen;
-        PCUpmix u = upmix_settings(b);
-        b->tone_want = u;
-        if (!b->tone && pc_tone_wanted(&u)) {
-            PCUpmix start = u;
-            if (!fresh) start.bass_db = start.treble_db = 0;
-            char e[256] = "";
-            b->tone = pc_tone_create(&start, 48000, &b->enc_layout, b->fmt, e, sizeof(e));
-            b->tone_now = start;
-            created = b->tone != NULL;
-        }
-    }
-    if (created) {
-        // this first chunk goes through as it started
-    } else if (b->tone && (b->tone_now.bass_db != b->tone_want.bass_db || b->tone_now.treble_db != b->tone_want.treble_db)) {
-        b->tone_now.bass_db = tone_step(b->tone_now.bass_db, b->tone_want.bass_db);
-        b->tone_now.treble_db = tone_step(b->tone_now.treble_db, b->tone_want.treble_db);
-        if (pc_upmix_update(b->tone, &b->tone_now) != 0) pc_upmix_free(&b->tone);
-    } else if (b->tone && !pc_tone_wanted(&b->tone_now)) {
-        tone_end(b);
-    }
-    if (!b->tone) return av_audio_fifo_write(b->tone_out, (void **)data, n) < n ? -1 : 0;
-    if (n > 0 && pc_upmix_send(b->tone, data, n) < 0) {   // allocation failure: carry on without tone
-        pc_upmix_free(&b->tone);
-        return av_audio_fifo_write(b->tone_out, (void **)data, n) < n ? -1 : 0;
-    }
-    tone_pull(b);
-    return 0;
+// What isn't upmixed goes straight into the fifo.
+static int pass_fifo(SBBridge *b, uint8_t **data, int n) {
+    return av_audio_fifo_write(b->pass_out, (void **)data, n) < n ? -1 : 0;
 }
 
 // Stereo planar 48 kHz through the upmix graph, into b->um_out.
@@ -470,10 +447,9 @@ static void upmix_flush(SBBridge *b) {
     }
 }
 
-// Converted (48 kHz) samples into the encoder fifo, through the upmix when it's on, else
-// through the tone shelves.
+// Converted (48 kHz) samples into the encoder fifo, through the upmix when it's on, else as they are.
 static int to_fifo(SBBridge *b, uint8_t **data, int n) {
-    return b->upmixing ? upmix_fifo(b, data, n) : tone_fifo(b, data, n);
+    return b->upmixing ? upmix_fifo(b, data, n) : pass_fifo(b, data, n);
 }
 
 // --- auto: stereo or multichannel, from the audio
@@ -629,12 +605,11 @@ static int pcm_reopen(SBBridge *b, int stereo) {
     b->enc_layout = got;
     av_audio_fifo_free(b->fifo);
     b->fifo = av_audio_fifo_alloc(b->fmt, b->enc_layout.nb_channels, CHUNK * 2);
-    b->um_out = b->tone_out = b->fifo;
+    b->um_out = b->pass_out = b->fifo;
     swr_free(&b->remix);
     if (!b->fifo || swr_alloc_set_opts2(&b->remix, &b->enc_layout, b->fmt, 48000, &b->in_lay, AV_SAMPLE_FMT_FLTP,
                                         48000, 0, NULL) < 0 || swr_init(b->remix) < 0) return -1;
-    pc_upmix_free(&b->tone);   // tone again in the new layout, from the stream-start settings
-    b->tone_gen = -1;
+    if (b->loud) pc_loud_reset(b->loud);   // the new layout starts the loudness filters afresh
     if (!b->cfg.dump_path) {
         b->skip_in += atomic_load(&b->wpos) - atomic_load(&b->rpos);   // what came in meanwhile
         pcm_pad(b, CHUNK / 48000.0 + 0.008, atomic_load(&b->out_serial));
@@ -652,7 +627,7 @@ static int pcm_reopen(SBBridge *b, int stereo) {
 }
 
 // auto_enc: one converted chunk (input layout, planar float): which stream, then remixed to
-// the 5.1 output layout with tone. The choice applies from the next encoder frame, so no 5.1
+// the 5.1 output layout . The choice applies from the next encoder frame, so no 5.1
 // sound is ever encoded as 2.0.
 static int enc_fifo(SBBridge *b, uint8_t **data, int n, uint8_t **rbuf, int rmax) {
     if (n > 0) {
@@ -666,7 +641,7 @@ static int enc_fifo(SBBridge *b, uint8_t **data, int n, uint8_t **rbuf, int rmax
         }
     }
     int k = swr_convert(b->remix, rbuf, rmax, n > 0 ? (const uint8_t **)data : NULL, n);
-    return k < 0 || (k > 0 && tone_fifo(b, rbuf, k) < 0) ? -1 : 0;
+    return k < 0 || (k > 0 && pass_fifo(b, rbuf, k) < 0) ? -1 : 0;
 }
 
 // One converted chunk (input layout, planar float, 48 kHz) through both paths.
@@ -678,7 +653,7 @@ static int auto_fifo(SBBridge *b, uint8_t **data, int n, uint8_t **rbuf, int rma
         if (upmix_fifo(b, lr, n) < 0) return -1;
     }
     int k = swr_convert(b->remix, rbuf, rmax, n > 0 ? (const uint8_t **)data : NULL, n);
-    if (k < 0 || (k > 0 && tone_fifo(b, rbuf, k) < 0)) return -1;
+    if (k < 0 || (k > 0 && pass_fifo(b, rbuf, k) < 0)) return -1;
     auto_mix(b);
     return 0;
 }
@@ -840,19 +815,16 @@ static void *worker_thread(void *arg) {
             if (out > 0) auto_fifo(b, cvt, out, rbuf, cvt_max);
             upmix_flush(b);
             int k = swr_convert(b->remix, rbuf, cvt_max, NULL, 0);
-            if (k > 0) tone_fifo(b, rbuf, k);
-            tone_end(b);
+            if (k > 0) pass_fifo(b, rbuf, k);
             b->fade_pos = FADE;
             auto_mix(b);
         } else if (b->auto_enc) {
             if (out > 0) enc_fifo(b, cvt, out, rbuf, cvt_max);
             int k = swr_convert(b->remix, rbuf, cvt_max, NULL, 0);
-            if (k > 0) tone_fifo(b, rbuf, k);
-            tone_end(b);
+            if (k > 0) pass_fifo(b, rbuf, k);
         } else {
             if (out > 0) to_fifo(b, cvt, out);
             if (b->upmixing) upmix_flush(b);
-            tone_end(b);
         }
         int left = b->pcm ? 0 : av_audio_fifo_size(b->fifo) % pc_enc_frame_size(b->enc);
         if (left) {
@@ -927,7 +899,7 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
 
     // 2. what goes out, decided by the input's channel count: 1 or 2 channels are upmixed to 5.1
     //    (upmix on) or stay stereo; more than 2 pass through as they are (5.1, or 7.1 for PCM from
-    //    7 or 8), tone still applied
+    //    7 or 8), loudness still applied
     PCUpmix up = upmix_settings(b);
     b->autodetect = up.enabled && b->in_ch > 2;   // stereo or not is decided from the audio
     b->upmixing = up.enabled && b->in_ch <= 2;
@@ -1015,9 +987,17 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
         if (!b->um) goto fail;
         b->um_gen = atomic_load(&b->upmix_gen);
     }
-    b->tone_gen = -1;   // the worker sets up tone with the first chunk
+    b->loud = pc_loud_create(48000);
+    if (!b->loud) { snprintf(err, errlen, "Out of memory"); goto fail; }
+    b->loud_gen_seen = atomic_load(&b->loud_gen);
+    {
+        pc_mutex_lock(&b->lock);
+        PCLoudness l = b->loudness;
+        pc_mutex_unlock(&b->lock);
+        pc_loud_set(b->loud, &l);
+    }
     b->fifo = av_audio_fifo_alloc(b->fmt, b->enc_layout.nb_channels, b->pcm ? CHUNK * 2 : pc_enc_frame_size(b->enc) * 4);
-    b->um_out = b->tone_out = b->fifo;
+    b->um_out = b->pass_out = b->fifo;
     if (b->autodetect) {
         b->fifo_up = av_audio_fifo_alloc(b->fmt, b->enc_layout.nb_channels, MIX_MAX);
         b->fifo_pass = av_audio_fifo_alloc(b->fmt, b->enc_layout.nb_channels, MIX_MAX);
@@ -1028,7 +1008,7 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
             goto fail;
         }
         b->um_out = b->fifo_up;
-        b->tone_out = b->fifo_pass;
+        b->pass_out = b->fifo_pass;
     }
 
     char lay[64] = "";
@@ -1084,7 +1064,7 @@ void sb_bridge_stop(SBBridge *b) {
     pc_enc_close(&b->enc2);
     if (b->st2) { av_freep(&b->st2[0]); av_freep(&b->st2); }
     pc_upmix_free(&b->um);
-    pc_upmix_free(&b->tone);
+    pc_loud_free(&b->loud);
     swr_free(&b->swr);
     swr_free(&b->remix);
     if (b->fifo) { av_audio_fifo_free(b->fifo); b->fifo = NULL; }
@@ -1123,7 +1103,7 @@ void sb_bridge_status(SBBridge *b, SBStatus *st) {
     double out_lat = b->out && !b->cfg.dump_path ? pc_out_latency(b->out) : 0;
     pc_mutex_unlock(&b->lock);
     st->target_ms = b->target_locked ? b->target * 1000 : 0;
-    double lat = b->capfmt.latency + (b->upmixing ? 2048 / 48000.0 : b->tone ? 0.005 : 0) + (CHUNK / 2) / (b->in_rate > 0 ? b->in_rate : 48000)
+    double lat = b->capfmt.latency + (b->upmixing ? 2048 / 48000.0 : 0) + (CHUNK / 2) / (b->in_rate > 0 ? b->in_rate : 48000)
                + (b->enc ? pc_enc_frame_size(b->enc) / 48000.0 : 0) + atomic_load(&b->st_fill)
                + out_lat;
     st->latency_ms = lat * 1000;

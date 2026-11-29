@@ -112,7 +112,7 @@
       <li><span class="n">3</span>Installing on a Mac</li>
       <li><span class="n">4</span>Everyday use: the flyout</li>
       <li><span class="n">5</span>Upmix modes and sliders</li>
-      <li><span class="n">6</span>Bass and treble boost</li>
+      <li><span class="n">6</span>Loudness compensation</li>
       <li><span class="n">7</span>Settings</li>
       <li><span class="n">8</span>5.1 and 7.1 from your apps</li>
       <li><span class="n">9</span>Troubleshooting</li>
@@ -138,7 +138,7 @@
       vocals go to the centre speaker, room sound and ambience to the surrounds, bass to the subwoofer.
       Four presets and a set of sliders let you choose how much.</li>
     <li><b>5.1 stays 5.1.</b> Apps that already play 5.1 or 7.1 pass straight through, untouched.</li>
-    <li><b>Bass and treble boost</b> keep music full at low volume.</li>
+    <li><b>Loudness compensation</b> keeps music full at low volume.</li>
     <li><b>Live meters</b> show which channels come in and which go out, as it plays.</li>
   </ul>
 
@@ -148,7 +148,7 @@
     <div class="arrow">→</div>
     <div class="box"><b>Virtual cable</b>VB-Audio Virtual Cable<br>(Mac: the Surround Bridge device)</div>
     <div class="arrow">→</div>
-    <div class="box us"><b>Surround Bridge</b>upmix, tone,<br>encode</div>
+    <div class="box us"><b>Surround Bridge</b>upmix, loudness,<br>encode</div>
     <div class="arrow">→</div>
     <div class="box"><b>HDMI or optical</b>to the TV, receiver or soundbar</div>
     <div class="arrow">→</div>
@@ -238,7 +238,7 @@
       time macOS asks to let it <b>listen to audio input</b>: allow it (macOS treats listening to a sound
       device like a microphone). Pick your TV, receiver or soundbar under <span class="ui">Settings ▸ General</span>.</li>
   </ol>
-  <p>The Mac version has the same upmix modes, sliders, tone controls and formats as the Windows
+  <p>The Mac version has the same upmix modes, sliders, loudness controls and formats as the Windows
   version. The newest Windows features (the per-channel meters and the automatic 5.1 handling of
   chapter 8) come to the Mac in a later version.</p>
 </section>
@@ -268,7 +268,7 @@
           <b>Out</b> on the right, labelled by speaker (see below).</li>
         <li><span class="k">4</span><b>Stereo upmix</b>: the upmix mode and its main sliders
           (chapter 5). The sliders appear while the upmix is on.</li>
-        <li><span class="k">5</span><b>Bass</b> and <b>Treble</b> boost (chapter 6).</li>
+        <li><span class="k">5</span><b>Loudness</b> compensation (chapter 6).</li>
         <li><span class="k">6</span><span class="ui">Settings…</span> for the output, format and the advanced upmix
           controls; <span class="ui">Quit</span> switches off and closes Surround Bridge.</li>
       </ul>
@@ -344,19 +344,24 @@
 
 <!-- ======================================================== 7 tone -->
 <section>
-  <h1 style="margin-top:9mm"><span class="num">6</span>Bass and treble boost</h1>
+  <h1 style="margin-top:9mm"><span class="num">6</span>Loudness compensation</h1>
   <p>Our ears lose bass first, and treble too, when sound gets quiet (the <i>Fletcher-Munson</i>, or
-  equal-loudness, curves). That's why music played softly sounds thin. Turn up <b>Bass</b> and
-  <b>Treble</b> (each Off to +12 dB) for late-night listening at low volume and turn them back down for
-  normal levels.</p>
+  equal-loudness, curves; the filter follows the ISO 226 standard). That's why music played softly
+  sounds thin. Tick <b>Loudness compensation</b> and set <b>Listening</b> (10 to 120 dB SPL) to about how
+  loud it is at your ears: the quieter you listen, the more bass, and a little treble, it adds back.</p>
   <ul>
-    <li>The bass boost is a gentle shelf below about 100 Hz, the treble boost a shelf above about 6 kHz.
-      The middle, where voices are, is untouched.</li>
-    <li>It works on <b>everything</b>: upmixed stereo, plain stereo with the upmix off, and 5.1 from apps.</li>
-    <li>It stays as you set it when you change the upmix mode, and a built-in limiter keeps the boost
-      from clipping.</li>
-    <li>With both at <b>Off</b>, the sound is untouched, bit for bit.</li>
+    <li><b>Reference level</b> (Settings, default 83 dB) is the level at which the music sounds right as
+      recorded, so no correction is made there. <b>Strength</b> scales the whole correction and
+      <b>Max boost / cut</b> limits the largest change at any frequency.</li>
+    <li>It works on <b>everything</b>, on every channel: upmixed stereo, plain stereo with the upmix off,
+      and 5.1 from apps.</li>
+    <li><b>Keep overall level</b> (on by default) leaves the volume where it was and softly limits only
+      the peaks; untick it and the volume is lowered by the size of the largest boost instead, which can
+      never clip.</li>
+    <li>It stays as you set it when you change the upmix mode. Switched off, the sound is untouched, bit
+      for bit. Changes fade in over a fraction of a second.</li>
   </ul>
+  <p class="note">The screenshots in this manual still show the earlier Bass and Treble sliders.</p>
 
   <!-- ======================================================== 8 settings -->
   <h1 style="break-before: page"><span class="num">7</span>Settings</h1>
@@ -375,7 +380,7 @@
         <li><b>Virtual audio device</b>: whether VB-Audio Virtual Cable is installed, with a link to its website.</li>
         <li><b>Start Surround Bridge when you sign in</b>.</li>
       </ul>
-      <p>The <b>Upmix</b> tab has the full sliders, the advanced settings and the tone controls; <b>About</b>
+      <p>The <b>Upmix</b> tab has the full sliders, the advanced settings and the loudness controls; <b>About</b>
       shows the version, the credits and the uninstall button.</p>
     </div>
     <figure class="fig-m"><img src="img/settings-general.png" alt="Settings, General tab">

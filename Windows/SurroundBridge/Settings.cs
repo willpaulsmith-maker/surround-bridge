@@ -17,6 +17,7 @@ public sealed class Settings
     public int dtsBitrate { get; set; } = 1509;
     public bool autoSwitchOutput { get; set; } = true;
     public UpmixSettings upmix { get; set; } = new();
+    public LoudnessSettings loudness { get; set; } = new();
     // the default outputs before the bridge switched them to the cable (restored when it's off,
     // or at the next launch after a crash)
     public string? restoreOutputUID { get; set; }

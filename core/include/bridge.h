@@ -16,6 +16,20 @@ extern "C" {
 
 typedef struct SBBridge SBBridge;
 
+// ISO 226 loudness compensation (replaces the old bass/treble tone controls; core/pc_loudness.c).
+// Quiet sound loses bass, and treble to a lesser extent, to the ear. Given roughly how loud you
+// are listening and the level the material was balanced at, the filter puts back what the ear
+// is missing. Applied to every output channel, whatever the path (upmix, pass-through, 2.0).
+typedef struct {
+    int enabled;        // 0 = off (bit-exact bypass)
+    int listen_db;      // 10..120 dB SPL: how loud it is at your ears
+    int ref_db;         // 10..120 dB SPL: the level at which no correction is needed (83 = cinema)
+    int strength_pct;   // 0..100: scales the whole correction
+    int limit_db;       // 3..30: largest boost or cut at any frequency
+    int extrapolate;    // evaluate the formula outside the standard's 20..90 phon range
+    int keep_level;     // 1: no headroom cut (peaks are soft-limited), 0: volume lowered by the largest boost
+} PCLoudness;
+
 // SB_CODEC_PCM: no encoding; multichannel PCM with exclusive access (for HDMI receivers; optical
 // can't carry it). Upmixed stereo goes out as 5.1(side) at 48 kHz, 6/8-channel input in its own
 // layout, stereo with the upmix off as stereo. The audio is laid out in whatever the device opens
@@ -67,6 +81,8 @@ PC_API void sb_bridge_stop(SBBridge *b);
 // Live: everything but enabled/include_video applies immediately; enabled takes effect at the
 // next start (the encoder layout changes). include_video is ignored (no notion of video here).
 PC_API void sb_bridge_set_upmix(SBBridge *b, const PCUpmix *u);
+// Live, any time (also before start): ramped in, no dropout.
+PC_API void sb_bridge_set_loudness(SBBridge *b, const PCLoudness *l);
 PC_API void sb_bridge_status(SBBridge *b, SBStatus *st);
 
 PC_API int sb_list_inputs(PCDevice *out, int max);    // devices with an input (capture) side

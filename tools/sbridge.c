@@ -68,11 +68,30 @@ static void parse_upmix(const char *spec, PCUpmix *u) {
         else if (!strcmp(kv, "lfe")) u->lfe_db = (float)v;
         else if (!strcmp(kv, "xover")) u->crossover_hz = (int)v;
         else if (!strcmp(kv, "move")) u->lfe_move = (int)v;
-        else if (!strcmp(kv, "bass")) u->bass_db = (float)v;
         else if (!strcmp(kv, "delay")) u->rear_delay_ms = (float)v;
         else if (!strcmp(kv, "highcut")) u->rear_highcut_hz = (int)v;
-        else if (!strcmp(kv, "treble")) u->treble_db = (float)v;
         else fprintf(stderr, "unknown upmix key %s\n", kv);
+    }
+}
+
+// --loudness listen=40,ref=83,strength=100,limit=15,extrap=1,keep=1 (setting any key turns it on)
+static void parse_loudness(const char *spec, PCLoudness *l) {
+    char buf[512];
+    snprintf(buf, sizeof(buf), "%s", spec);
+    l->enabled = 1;
+    for (char *kv = strtok(buf, ","); kv; kv = strtok(NULL, ",")) {
+        char *eq = strchr(kv, '=');
+        if (!eq) continue;
+        *eq = 0;
+        int v = (int)atof(eq + 1);
+        if (!strcmp(kv, "listen")) l->listen_db = v;
+        else if (!strcmp(kv, "ref")) l->ref_db = v;
+        else if (!strcmp(kv, "strength")) l->strength_pct = v;
+        else if (!strcmp(kv, "limit")) l->limit_db = v;
+        else if (!strcmp(kv, "extrap")) l->extrapolate = v;
+        else if (!strcmp(kv, "keep")) l->keep_level = v;
+        else if (!strcmp(kv, "on")) l->enabled = v;
+        else fprintf(stderr, "unknown loudness key %s\n", kv);
     }
 }
 
@@ -93,14 +112,14 @@ int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc < 2) {
         fprintf(stderr, "usage: sbridge devices\n"
-                        "       sbridge run  [--input DEV | --input-file F] [--output DEV] [--dts | --pcm] [--bitrate N] [--no-upmix] [--upmix-set k=v,...]\n"
+                        "       sbridge run  [--input DEV | --input-file F] [--output DEV] [--dts | --pcm] [--bitrate N] [--no-upmix] [--upmix-set k=v,...] [--loudness k=v,...]\n"
                         "                    [--seconds N] [--buffer-ms N] [--dump F]\n"
                         "                    (--input-file: F at real time, e.g. silent media to test a device;\n"
                         "                     --dump: write the IEC 61937 stream to F instead of a device, to test the capture side)\n"
-                        "       sbridge file <media> <out.spdif> [--realtime] [--dts] [--no-upmix] [--upmix-set k=v,...]\n"
-                        "DEV: a UID or part of the device name. Upmix keys: surround center width lfe xover move bass treble delay\n"
-                        "highcut (bass and treble also apply with --no-upmix). file --tone-toggle-ms N: switch bass/treble\n"
-                        "between the set values and flat every N ms (a test)\n");
+                        "       sbridge file <media> <out.spdif> [--realtime] [--dts] [--no-upmix] [--upmix-set k=v,...] [--loudness k=v,...]\n"
+                        "DEV: a UID or part of the device name. Upmix keys: surround center width lfe xover move delay highcut\n"
+                        "Loudness (ISO 226) keys: listen ref strength limit extrap keep on (it applies to every path, also with\n"
+                        "--no-upmix). file --loud-toggle-ms N: switch loudness on and off every N ms (a test)\n");
         return 1;
     }
     if (!strcmp(argv[1], "devices")) { list_devices(); return 0; }
@@ -114,7 +133,9 @@ int main(int argc, char **argv) {
                    .crossover_hz = 100, .lfe_move = 0, .bass_db = 0, .rear_delay_ms = 10, .rear_highcut_hz = 7000 };
     const char *in_want = NULL, *out_want = NULL;   // NULL: OWN_INPUT if present, else DEFAULT_INPUT
     double seconds = 0;
-    int tone_toggle_ms = 0;
+    int loud_toggle_ms = 0;
+    PCLoudness loud = { .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
+                        .extrapolate = 1, .keep_level = 1 };
     int first = file ? 4 : 2;
     if (file) { cfg.input_file = argv[2]; cfg.dump_path = argv[3]; }
     for (int i = first; i < argc; i++) {
@@ -126,7 +147,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--no-upmix")) up.enabled = 0;
         else if (!strcmp(argv[i], "--upmix-set") && i + 1 < argc) parse_upmix(argv[++i], &up);
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
-        else if (file && !strcmp(argv[i], "--tone-toggle-ms") && i + 1 < argc) tone_toggle_ms = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--loudness") && i + 1 < argc) parse_loudness(argv[++i], &loud);
+        else if (file && !strcmp(argv[i], "--loud-toggle-ms") && i + 1 < argc) loud_toggle_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--realtime")) cfg.input_realtime = 1;
         else if (!strcmp(argv[i], "--input-file") && i + 1 < argc) { cfg.input_file = argv[++i]; cfg.input_realtime = 1; }
         else if (!strcmp(argv[i], "--buffer-ms") && i + 1 < argc) cfg.target_buffer_ms = atof(argv[++i]);
@@ -162,6 +184,7 @@ int main(int argc, char **argv) {
 
     SBBridge *b = sb_bridge_create();
     sb_bridge_set_upmix(b, &up);
+    sb_bridge_set_loudness(b, &loud);
     char err[512] = "";
 #ifdef _WIN32
     timeBeginPeriod(1);   // pc_sleep_us granularity (the worker polls the input ring every 1 ms)
@@ -177,19 +200,19 @@ int main(int argc, char **argv) {
     sb_bridge_status(b, &st);
     printf("input:  %s\noutput: %s\n", st.input, st.output);
     if (file) {
-        if (tone_toggle_ms > 0) {   // test: tone on and off while it runs
+        if (loud_toggle_ms > 0) {   // test: loudness on and off while it runs
             int toggles = 0, flat = 0;
             for (;;) {
-                pc_sleep_us(tone_toggle_ms * 1000);
+                pc_sleep_us(loud_toggle_ms * 1000);
                 sb_bridge_status(b, &st);
                 if (!st.running) break;
-                PCUpmix u = up;
+                PCLoudness l = loud;
                 flat = !flat;
-                if (flat) u.bass_db = u.treble_db = 0;
-                sb_bridge_set_upmix(b, &u);
+                if (flat) l.enabled = 0;
+                sb_bridge_set_loudness(b, &l);
                 toggles++;
             }
-            printf("tone toggles: %d\n", toggles);
+            printf("loudness toggles: %d\n", toggles);
         }
         sb_bridge_wait(b);
         sb_bridge_status(b, &st);   // the meters at the end (what the app's flyout shows)

@@ -1,5 +1,24 @@
 # Changelog
 
+## [Windows 1.4.0 / Mac 1.3.0] — 2026-11-29
+
+- **ISO 226 loudness compensation replaces the bass and treble tone controls.** Quiet sound loses
+  bass and some treble to the ear; set **Listening** (10-120 dB SPL) to how loud it is at your ears
+  and the filter adds back what is missing compared with the **Reference** level (default 83 dB).
+  Also: Strength, Max boost/cut, *Keep overall level* (soft-limits peaks instead of lowering the
+  volume) and *Extend beyond the standard's range*. It is a cascade of 29 third-octave peaking
+  filters fitted to the standard's curves (`core/pc_loudness.c`), applied to the finished output
+  on every channel, whatever the path (upmix, 5.1 pass-through, the 2.0 stream, PCM, AC3, DTS),
+  just before the encoder or device. Off, or listening = reference, it is a bit-exact bypass;
+  changes ramp in over a few hundred milliseconds. No added latency.
+- Old bass/treble settings are not carried over. `sbridge`: `--loudness listen=45,...` replaces the
+  `bass=`/`treble=` upmix keys. The `bass_db`/`treble_db` fields stay in `PCUpmix` (so
+  `core/pc_upmix.*` is still the Player's) but are ignored.
+- Tests: `scripts/regress.sh` checks the correction against the standard's values (+15.0 dB at
+  31.5 Hz, +8.9 at 125 Hz, -1.3 at 4 kHz, +2.3 at 10 kHz for 50 dB listening), strength, limit,
+  keep-level on and off, bit-exact bypass, 5.1/stereo/AC3/DTS, auto mode, and live switching. Not
+  built or run yet on Windows (the WPF changes) or the Mac (the SwiftUI changes).
+
 ## [Windows 1.3.4] — 2026-11-26
 
 - **The flyout shows every active input and output channel**, each with its own level meter and

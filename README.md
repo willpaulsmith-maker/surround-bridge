@@ -12,7 +12,7 @@ Downloads are on the [`releases` branch](https://github.com/smithtopher/surround
 (`Windows/`, and `macOS/`).
 
 **[User manual (PDF)](docs/Surround-Bridge-User-Manual.pdf)**: overview, installing on Windows and
-the Mac, everyday use, the upmix and tone controls, 5.1 from your apps, and troubleshooting, with
+the Mac, everyday use, the upmix and loudness controls, 5.1 from your apps, and troubleshooting, with
 screenshots.
 
 ## Install (macOS 14+)
@@ -38,9 +38,15 @@ as Dolby Digital (or DTS) 5.1. Switch it off and your previous output comes back
 **Upmix:** the same presets and sliders as Surround Player (Music, Movies & TV, Wide, Custom; surround
 level, centre focus, width, subwoofer; Advanced: crossover, bass routing, rear delay, rear high-cut).
 
-**Tone:** bass boost and treble boost (Mac 1.2.0). Turn both up for listening at low volume, where
-the ear loses bass and treble first (the Fletcher-Munson curves). They're kept when you change the
-upmix mode.
+**Loudness (ISO 226):** replaces the old bass and treble boost. Quiet sound loses bass, and treble to
+a lesser extent, to the ear (the equal-loudness curves, the modern Fletcher-Munson). Tick
+*Loudness compensation*, set **Listening** (10-120 dB SPL) to roughly how loud it is at your ears, and
+the filter adds back what the ear is missing compared with the **Reference** level (83 dB, where
+the music sounds right). Settings also has Strength, Max boost/cut, *Keep overall level* (peaks are
+soft-limited instead of lowering the volume) and *Extend beyond the standard's range*. It acts on
+every output channel, whatever the path (upmix, 5.1 pass-through, 2.0), and is kept when you change
+the upmix mode. Switched off, the sound is bit-for-bit untouched. The maths is the same as the Windows
+APO in [iso226-loudness-eq](https://github.com/willpaulsmith-maker/iso226-loudness-eq).
 
 Everything applies while it plays.
 
@@ -61,7 +67,7 @@ Everything applies while it plays.
 
 While it's on, Windows' sound output points at the cable ("CABLE Input"), and everything plays
 through your amp as Dolby Digital (or DTS) 5.1. Switch it off and your previous output comes back.
-The settings, upmix and tone controls are the same as on the Mac, including **Multichannel PCM** for an
+The settings, upmix and loudness controls are the same as on the Mac, including **Multichannel PCM** for an
 AV receiver connected by HDMI. If nothing reaches the amp, check that the HDMI/optical device allows
 exclusive mode (Sound settings ▸ the device ▸ Advanced).
 
@@ -70,7 +76,7 @@ the bridge upmixes it. To get real 5.1 through, set **CABLE Input** to 5.1 or 7.
 settings ▸ More sound settings ▸ CABLE Input ▸ Configure) and **CABLE Output** to the same channel
 count (Recording ▸ CABLE Output ▸ Properties ▸ Advanced), and leave it there. The bridge then
 listens to what's playing: 5.1 passes through as it is; stereo (sound only in the front pair for
-a few seconds) is upmixed, with a short crossfade when it changes. Tone applies to both. With the
+a few seconds) is upmixed, with a short crossfade when it changes. Loudness applies to both. With the
 upmix off, stereo goes out to the amp as 2.0 (a 2.0 Dolby Digital or DTS stream, or 2-channel
 PCM), so the amp's own upmix can take over; 5.1 still goes out as 5.1. With PCM each change
 reopens the HDMI output, a short silence while the TV and amp switch over.
@@ -87,7 +93,8 @@ build/arm64/sbridge devices
 build/arm64/sbridge run --output "SAMSUNG"      # input: the Surround Bridge device, else BlackHole
 ```
 
-Options: `--dts` or `--pcm` (multichannel PCM), `--bitrate N`, `--no-upmix`, `--upmix-set surround=-3,center=0.5,width=0.6,lfe=-6,xover=100,move=0,bass=0,treble=0,delay=10,highcut=7000`,
+Options: `--dts` or `--pcm` (multichannel PCM), `--bitrate N`, `--no-upmix`, `--upmix-set surround=-3,center=0.5,width=0.6,lfe=-6,xover=100,move=0,delay=10,highcut=7000`,
+`--loudness listen=45,ref=83,strength=100,limit=15,keep=1,extrap=1` (any key switches it on),
 `--buffer-ms N`.
 
 ## How it works

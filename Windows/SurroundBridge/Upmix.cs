@@ -1,6 +1,6 @@
 // Stereo upmix settings: the same modes, presets and ranges as the Mac app's Upmix.swift (and
-// Surround Player). The engine does the work (core/pc_upmix.c). Tone (bass and treble boost) is a
-// listening preference kept out of the presets, so a loudness curve survives mode changes (Mac 1.2.0).
+// Surround Player). The engine does the work (core/pc_upmix.c). The loudness filter (ISO 226,
+// Loudness.cs) replaced the old bass/treble tone controls; it is not part of the presets.
 using System.Text.Json.Serialization;
 
 namespace SurroundBridge;
@@ -16,8 +16,6 @@ public sealed record UpmixSettings
     public double LfeDb { get; init; } = -6;          // -40 = no LFE
     public int CrossoverHz { get; init; } = 100;
     public bool LfeMove { get; init; }                // false: copy bass to the sub; true: move it
-    public double BassDb { get; init; }               // tone: not part of the presets
-    public double TrebleDb { get; init; }
     public double RearDelayMs { get; init; } = 10;
     public int RearHighcutHz { get; init; } = 7000;   // 0 = off
 
@@ -62,9 +60,9 @@ public sealed record UpmixSettings
         lfe_db = (float)LfeDb,
         crossover_hz = CrossoverHz,
         lfe_move = LfeMove ? 1 : 0,
-        bass_db = (float)BassDb,
+        bass_db = 0,                 // the old tone shelves: unused (the loudness filter replaced them)
         rear_delay_ms = (float)RearDelayMs,
         rear_highcut_hz = RearHighcutHz,
-        treble_db = (float)TrebleDb,
+        treble_db = 0,
     };
 }

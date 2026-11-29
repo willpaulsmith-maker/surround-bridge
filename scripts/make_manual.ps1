@@ -23,7 +23,7 @@ if (-not $NoSnapshots) {
     $p = Start-Process $App -ArgumentList "--snapshot", "$tmp\shots", "--theme", "light" -PassThru -Wait
     if ($p.ExitCode -ne 0) { throw "Snapshot failed ($($p.ExitCode))" }
     $names = "flyout-setup", "flyout-meters-upmix", "flyout-meters-51", "flyout-meters-stereo-in-51",
-             "settings-general", "settings-upmix", "setup-install"
+             "settings-general", "settings-upmix", "settings-loudness", "setup-install"
     foreach ($n in $names) { Copy-Item "$tmp\shots\$n-light.png" (Join-Path $img "$n.png") -Force }
     Copy-Item (Join-Path $root "Resources\AppIcon-1024.png") (Join-Path $img "icon.png") -Force
     Remove-Item -Recurse -Force $tmp

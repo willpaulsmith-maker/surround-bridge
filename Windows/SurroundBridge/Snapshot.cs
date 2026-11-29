@@ -21,6 +21,9 @@ public static class Snapshot
         Save(flyout, Path.Combine(dir, $"flyout-{theme}.png"));
         // running, with the meters: stereo upmixed (2 in, 5.1 out), 5.1 passed through, and a 5.1
         // cable carrying stereo with the upmix off (2 of 6 inputs in use, 2.0 out)
+        // loudness on (scratch settings only: the manual sets SURROUND_BRIDGE_SETTINGS), so its controls show
+        model.LoudEnabled = true;
+        model.ListenDb = 50;
         float[] two = { -9, -11 }, six = { -12, -10, -14, -22, -24, -26 }, upOut = { -11, -12, -15, -24, -27, -28 };
         model.PreviewMeters(2, 0x3, 0x3, 6, 0x60F, two, upOut);
         Save(flyout, Path.Combine(dir, $"flyout-meters-upmix-{theme}.png"));
@@ -47,6 +50,14 @@ public static class Snapshot
                 foreach (var ex in Find<Expander>(settings)) ex.IsExpanded = true;
             }
             Save(settings, Path.Combine(dir, $"settings-{tabs[i]}-{theme}.png"));
+            if (i == 1)   // the loudness section, at the bottom of the Upmix tab
+            {
+                foreach (var sv in Find<ScrollViewer>(settings))
+                    if (sv.IsVisible && sv.ScrollableHeight > 0) sv.ScrollToEnd();
+                settings.UpdateLayout();
+                settings.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Save(settings, Path.Combine(dir, $"settings-loudness-{theme}.png"));
+            }
         }
         settings.Close();
 

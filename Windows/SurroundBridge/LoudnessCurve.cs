@@ -17,6 +17,7 @@ public sealed class LoudnessCurve : FrameworkElement
     private readonly double[] _f = new double[N], _g = new double[N];
     private BridgeModel? _model;
     private bool _have;
+    private string? _error;   // why there's no curve (shown on the graph instead of a silent flat line)
 
     public LoudnessCurve()
     {
@@ -40,15 +41,19 @@ public sealed class LoudnessCurve : FrameworkElement
     private void Recompute()
     {
         _have = false;
+        _error = null;
         if (_model != null)
         {
             try
             {
+                // computed as if switched on, so the sliders' effect shows even while it's off (drawn as a preview)
                 var l = _model.Loudness.Engine;
+                l.enabled = 1;
                 _have = Native.pc_loudness_curve(ref l, 48000, N, _f, _g) == N;
+                if (!_have) _error = "Curve unavailable (the engine returned nothing)";
             }
-            catch (DllNotFoundException) { }
-            catch (EntryPointNotFoundException) { }
+            catch (DllNotFoundException) { _error = "Curve unavailable: bridgecore.dll not found"; }
+            catch (EntryPointNotFoundException) { _error = "Curve unavailable: this bridgecore.dll has no pc_loudness_curve"; }
         }
         InvalidateVisual();
     }
@@ -95,7 +100,11 @@ public sealed class LoudnessCurve : FrameworkElement
         }
         var zero = new Pen(text, 1) { DashStyle = new DashStyle(new double[] { 3, 3 }, 0) };
         dc.DrawLine(zero, new Point(left, Y(0)), new Point(left + pw, Y(0)));
-        if (!_have) return;
+        if (!_have)
+        {
+            if (_error != null) { var e = Label(_error); dc.DrawText(e, new Point(left + (pw - e.Width) / 2, Y(0) - e.Height - 4)); }
+            return;
+        }
 
         var geo = new StreamGeometry();
         using (var ctx = geo.Open())
@@ -105,8 +114,10 @@ public sealed class LoudnessCurve : FrameworkElement
         }
         geo.Freeze();
         var on = _model?.LoudEnabled == true;
-        dc.DrawGeometry(null, new Pen(on ? accent : text, 2) { LineJoin = PenLineJoin.Round }, geo);
-        var caption = Label(on ? "dB, as the filter runs now" : "Off: no change");
+        var pen = new Pen(on ? accent : text, 2) { LineJoin = PenLineJoin.Round };
+        if (!on) pen.DashStyle = new DashStyle(new double[] { 2, 2 }, 0);
+        dc.DrawGeometry(null, pen, geo);
+        var caption = Label(on ? "dB, as the filter runs now" : "Off: a preview. Tick Loudness compensation to apply it");
         dc.DrawText(caption, new Point(left + pw - caption.Width - 2, top + 1));
     }
 }

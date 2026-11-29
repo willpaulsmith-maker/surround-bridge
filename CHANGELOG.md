@@ -17,7 +17,8 @@
   regress "between the bands" checks it.
 - **A graph of the filter** under the loudness sliders in Settings: the response in dB from 20 Hz
   to 20 kHz, computed by the engine (`pc_loudness_curve`) from the very filters it runs, redrawn as
-  you move a slider.
+  you move a slider. While loudness is off it shows a dashed preview (it used to draw a flat line,
+  which looked broken), and it says so if the engine can't supply the curve.
 - Old bass/treble settings are not carried over. `sbridge`: `--loudness listen=45,...` replaces the
   `bass=`/`treble=` upmix keys. The `bass_db`/`treble_db` fields stay in `PCUpmix` (so
   `core/pc_upmix.*` is still the Player's) but are ignored.

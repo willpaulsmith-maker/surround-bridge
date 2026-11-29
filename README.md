@@ -8,11 +8,11 @@ The [user manual (PDF)](Surround-Bridge-User-Manual.pdf) covers installing and u
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[Windows/SurroundBridge-Setup-1.4.0-windows-x64.exe](Windows/SurroundBridge-Setup-1.4.0-windows-x64.exe)** (latest) | 1.4.0 | 73 MB | `0d857f57885e20603f76e7eddbc63a8f7f95d6e76fe04c3a7d732dc91869b5df` |
+| **[Windows/SurroundBridge-Setup-1.4.0-windows-x64.exe](Windows/SurroundBridge-Setup-1.4.0-windows-x64.exe)** (latest) | 1.4.0 | 73 MB | `17e46504fb1e46cebf042eae058dc2899f67ee92f6b17a7243c1090a0542735e` |
 | [Windows/SurroundBridge-Setup-1.3.4-windows-x64.exe](Windows/SurroundBridge-Setup-1.3.4-windows-x64.exe) | 1.3.4 | 73 MB | `4b69af7a466ef5a1fa174dbbff28fbf083b7b759e45c9abdfa63d6259a567672` |
 
 Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
-**More info** → **Run anyway**. Latest Windows build from main a805ef8.
+**More info** → **Run anyway**. Latest Windows build from main b61684f.
 See the [README](https://github.com/willpaulsmith-maker/surround-bridge/blob/main/README.md) and the [changelog](https://github.com/willpaulsmith-maker/surround-bridge/blob/main/CHANGELOG.md).
 
 ## macOS

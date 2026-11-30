@@ -23,7 +23,11 @@ docs/PLAN.md the roadmap.
   runners, prints the manual with fresh `--snapshot` screenshots (incl. `settings-loudness`) and commits it back to main;
   `[publish]` in a main commit message also puts the exe + manual on the `releases` branch; a `v*` tag makes a GitHub
   release. This session can't push tags or create releases (403), but plain pushes work.
-- **Unverified (Mac):** the WPF and SwiftUI changes were written without a Windows/Mac build (no .NET
+- **macOS CI (2026-11-30):** `.github/workflows/macos.yml` (macos-15: Homebrew nasm/ffmpeg/coreutils) builds FFmpeg
+  for both archs (cached), the universal app and `make_installer.sh`'s .pkg, runs regress.sh (ALL PASSED there, DTS auto
+  stream included: its failure here was the Linux FFmpeg 6.1), and publishes the pkg to releases/macOS on the publish tag.
+  The WPF and SwiftUI loudness code compiles in CI; neither app has been opened by a person yet.
+- **Unverified (Mac, history):** the WPF and SwiftUI changes were written without a Windows/Mac build (no .NET
   Windows targeting pack or Swift where this was done); core and CLI were built with gcc against
   FFmpeg 6.1 + a compat shim and regress.sh passes (except the DTS auto-stream decode check, which
   also fails without these changes on that FFmpeg). Build both apps and the manual's screenshots on

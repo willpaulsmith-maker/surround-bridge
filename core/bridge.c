@@ -58,6 +58,7 @@ struct SBBridge {
     PCOut *out;
     PCEncoder *enc;                      // NULL in PCM mode
     int pcm;                             // SB_CODEC_PCM: multichannel PCM, no encoder
+    int pcm_shared;                      // ... through Windows' mixer (exclusive mode switched off for the device)
     long long pcm_gaps;                  // PCM underruns already refilled (worker only)
     enum AVSampleFormat fmt;             // what the converter / upmix graph / fifo hold
     SwrContext *swr;
@@ -531,14 +532,34 @@ static void auto_mix(SBBridge *b) {
 static void pcm_pad(SBBridge *b, double seconds, int serial);
 
 // Opens the PCM output (exclusive, 48 kHz) asking for `lay`; `got`: the layout it opened with
-// (its channel count and speaker order; pc_output converts the samples).
+// (its channel count and speaker order; pc_output converts the samples). When the user has
+// switched exclusive mode off for the device, it goes through Windows' mixer instead, in the
+// speaker setup Windows has for the device (Sound > Configure), if that has the channels.
 static PCOut *pcm_open(SBBridge *b, const AVChannelLayout *lay, AVChannelLayout *got, char *err, int errlen) {
     PCDeviceFormat req = { 0 };
     req.channels = lay->nb_channels;
     req.rate = 48000;
     req.channel_mask = (uint32_t)lay->u.mask;   // FFmpeg AV_CH_* bits == WAVE SPEAKER_* bits
+    const char *uid = b->cfg.output_uid ? b->cfg.output_uid : "";
     PCOut *o = b->cfg.dump_path ? pc_out_open_file(b->cfg.dump_path, 0, req.channels, 48000, req.channel_mask, err, errlen)
-                                : pc_out_open(b->cfg.output_uid ? b->cfg.output_uid : "", PC_STREAM_PCM_EXCLUSIVE, &req, err, errlen);
+                                : pc_out_open(uid, PC_STREAM_PCM_EXCLUSIVE, &req, err, errlen);
+    b->pcm_shared = 0;
+    if (!o && !b->cfg.dump_path && !pc_out_exclusive_allowed(uid)) {
+        char e2[256] = "";
+        PCDeviceFormat sreq = { 0 };
+        sreq.rate = 48000;   // Windows' mixer converts to the device's rate
+        o = pc_out_open(uid, PC_STREAM_PCM, &sreq, e2, sizeof(e2));
+        if (o && pc_out_channels(o) < req.channels && req.channels > 2) {
+            snprintf(err, errlen, "Exclusive mode is turned off for this output, and Windows has it set up with %d "
+                     "speakers. Either tick \"Allow applications to take exclusive control of this device\" "
+                     "(Sound settings > the device > Properties > Advanced), or set it up as 5.1 or 7.1 "
+                     "(Sound settings > the device > Configure)", pc_out_channels(o));
+            pc_out_close(o);
+            return NULL;
+        }
+        if (!o) return NULL;   // keeps the exclusive-mode message
+        b->pcm_shared = 1;
+    }
     if (!o) return NULL;
     if (pc_out_rate(o) != 48000) {
         snprintf(err, errlen, "The output opened at %.0f Hz; multichannel PCM needs it at 48 kHz", pc_out_rate(o));
@@ -556,9 +577,10 @@ static void pcm_describe(SBBridge *b) {
     char lay[64] = "";
     av_channel_layout_describe(&b->enc_layout, lay, sizeof(lay));
     pc_mutex_lock(&b->lock);
-    snprintf(b->out_desc, sizeof(b->out_desc), "PCM %s 48 kHz%s, exclusive -> %s", lay,
+    snprintf(b->out_desc, sizeof(b->out_desc), "PCM %s 48 kHz%s%s -> %s", lay,
              b->autodetect ? " (stereo upmixed, multichannel passed through)" : b->auto_enc ? " (2.0 while stereo plays)"
              : b->upmixing ? " (upmixed from stereo)" : "",
+             b->pcm_shared ? ", through Windows' mixer (exclusive mode is off)" : ", exclusive",
              b->out ? pc_out_description(b->out) : "");
     pc_mutex_unlock(&b->lock);
 }
@@ -921,7 +943,9 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
         if (!b->out) goto fail;
         b->enc_layout = got;
         b->fmt = AV_SAMPLE_FMT_FLT;
-        b->auto_enc = !up.enabled && b->in_ch > 2;
+        // 2.0 while stereo plays means reopening at 2 channels; through the mixer the device
+        // stays in Windows' speaker setup whatever we open, so there's nothing to switch
+        b->auto_enc = !up.enabled && b->in_ch > 2 && !b->pcm_shared;
     } else {
         int64_t rate = dts ? (b->cfg.dts_bitrate_kbps > 0 && b->cfg.dts_bitrate_kbps < 1000 ? 754500 : 1509750)
                            : (int64_t)(b->cfg.ac3_bitrate_kbps > 0 ? FFMIN(b->cfg.ac3_bitrate_kbps, 640) : 640) * 1000;
@@ -1015,9 +1039,10 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
     av_channel_layout_describe(&b->enc_layout, lay, sizeof(lay));
     pc_mutex_lock(&b->lock);
     if (b->pcm)
-        snprintf(b->out_desc, sizeof(b->out_desc), "PCM %s 48 kHz%s, exclusive -> %s", lay,
+        snprintf(b->out_desc, sizeof(b->out_desc), "PCM %s 48 kHz%s%s -> %s", lay,
                  b->autodetect ? " (stereo upmixed, multichannel passed through)" : b->auto_enc ? " (2.0 while stereo plays)"
                  : b->upmixing ? " (upmixed from stereo)" : "",
+                 b->pcm_shared ? ", through Windows' mixer (exclusive mode is off)" : ", exclusive",
                  pc_out_description(b->out));
     else
         snprintf(b->out_desc, sizeof(b->out_desc), "%s %s %lld kb/s%s, IEC 61937 -> %s", dts ? "DTS" : "Dolby Digital", lay,

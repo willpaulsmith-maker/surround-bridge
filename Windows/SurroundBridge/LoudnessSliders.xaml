@@ -54,7 +54,7 @@
         <TextBlock x:Name="LimitValue" Grid.Row="4" Grid.Column="2" Text="{Binding LimitLabel}" Style="{StaticResource ValueText}" />
 
         <StackPanel x:Name="Options" Grid.Row="5" Grid.ColumnSpan="3" Margin="0,6,0,0">
-            <CheckBox Content="Keep overall level (peaks are soft-limited)" IsChecked="{Binding LoudKeepLevel}" IsEnabled="{Binding LoudEnabled}"
+            <CheckBox Content="Keep overall level (peaks are limited)" IsChecked="{Binding LoudKeepLevel}" IsEnabled="{Binding LoudEnabled}"
                       ToolTip="Ticked: the volume stays where it was and only peaks near full scale are limited. Unticked: the volume is lowered by the size of the largest boost, which can never clip." />
             <CheckBox Content="Extend beyond the standard's range (20-90 phon)" IsChecked="{Binding LoudExtrapolate}" IsEnabled="{Binding LoudEnabled}" Margin="0,6,0,0"
                       ToolTip="ISO 226 only covers 20 to 90 phon. Ticked, the formula is extended over the whole 10-120 dB range." />

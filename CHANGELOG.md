@@ -1,5 +1,23 @@
 # Changelog
 
+## [Windows 1.4.1 / Mac 1.3.1] — 2026-11-30
+
+### Fixed
+- **Loudness "Keep overall level" distorted loud passages.** Peaks that the boost pushed past
+  full scale went through a per-sample soft clip (tanh above 0.95), which on loud music with a
+  big bass boost is a clipper: a 40 Hz tone came out with its 3rd harmonic at -10 dB. It's now a
+  limiter linked across all channels, with no added delay: the gain comes down at once on a new
+  peak, holds 30 ms and recovers over 250 ms, and nothing leaves above -1 dBFS. Same tone: 3rd
+  harmonic at -57 dB.
+- **Windows: exclusive mode switched off for the output.** With "Allow applications to take
+  exclusive control of this device" unticked, every format check fails, and the bridge blamed the
+  TV ("doesn't advertise Dolby Digital", "advertises fewer channels"). It now recognises the
+  setting and says so; the flyout explains where to tick it and has a button for the Sound control
+  panel, and the bridge starts by itself once it's ticked. Multichannel PCM no longer needs it: it
+  goes through Windows' mixer instead, in the speaker setup Windows has for the device (5.1 or 7.1
+  under Configure). Dolby Digital and DTS still need exclusive mode (Windows can't send a
+  bitstream through its mixer).
+
 ## [Windows 1.4.0 / Mac 1.3.0] — 2026-11-29
 
 - **ISO 226 loudness compensation replaces the bass and treble tone controls.** Quiet sound loses

@@ -43,7 +43,7 @@ a lesser extent, to the ear (the equal-loudness curves, the modern Fletcher-Muns
 *Loudness compensation*, set **Listening** (10-120 dB SPL) to roughly how loud it is at your ears, and
 the filter adds back what the ear is missing compared with the **Reference** level (83 dB, where
 the music sounds right). Settings also has Strength, Max boost/cut, *Keep overall level* (peaks are
-soft-limited instead of lowering the volume) and *Extend beyond the standard's range*. It acts on
+limited instead of lowering the volume) and *Extend beyond the standard's range*. It acts on
 every output channel, whatever the path (upmix, 5.1 pass-through, 2.0), and is kept when you change
 the upmix mode. Switched off, the sound is bit-for-bit untouched. The maths is the same as the Windows
 APO in [iso226-loudness-eq](https://github.com/willpaulsmith-maker/iso226-loudness-eq).
@@ -54,7 +54,7 @@ Everything applies while it plays.
 
 ## Install (Windows 10/11, 64-bit)
 
-1. Open **SurroundBridge-Setup-1.4.0-windows-x64.exe**. It isn't code-signed yet, so Windows
+1. Open **SurroundBridge-Setup-1.4.1-windows-x64.exe**. It isn't code-signed yet, so Windows
    SmartScreen may warn the first time: **More info** → **Run anyway**.
 2. Click **Install**. It installs for your account only (no administrator password), adds a Start menu
    shortcut, and starts. Surround Bridge lives in the **notification area** of the taskbar (the

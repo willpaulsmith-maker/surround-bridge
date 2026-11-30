@@ -101,7 +101,7 @@
     <h1>Surround Bridge</h1>
     <div class="sub">Everything your PC plays, sent to your amp as real surround sound</div>
   </div>
-  <div class="meta">User manual · Windows 1.4.0 · November 2026<br>
+  <div class="meta">User manual · Windows 1.4.1 · November 2026<br>
     Also covers the Mac version (macOS 14 or later) where it differs.</div>
 
   <div class="contents">
@@ -181,7 +181,7 @@
   <div class="side wide-text">
     <div>
       <ol class="steps">
-        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.4.0-windows-x64.exe</span> from the
+        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.4.1-windows-x64.exe</span> from the
           project's GitHub page (the <i>releases</i> branch, or the Releases list). It's one file of about
           70 MB with everything included.</li>
         <li><b>Open it.</b> It isn't code-signed yet, so Windows SmartScreen may warn the first time: click
@@ -220,7 +220,11 @@
   </div>
   <div class="note"><p><span class="label">Exclusive mode.</span>Surround Bridge needs your HDMI or optical output to
   itself while it's on. If nothing reaches the amp, open Windows' Sound settings ▸ your HDMI/optical
-  device ▸ <span class="ui">Advanced</span> and make sure <span class="ui">Allow applications to take exclusive control of this device</span> is ticked.</p></div>
+  device ▸ <span class="ui">Advanced</span> and make sure <span class="ui">Allow applications to take exclusive control of this device</span> is ticked.
+  If it isn't, the flyout says <span class="ui">Exclusive mode is off for …</span> and has a button that opens the Sound
+  control panel; Surround Bridge starts by itself as soon as you tick the box. Dolby Digital and DTS can't work without
+  it. Multichannel PCM can: it then goes through Windows' own mixer, as long as the device is set up as 5.1 or 7.1
+  (<span class="ui">Configure</span> in the same control panel).</p></div>
 </section>
 
 <!-- ======================================================== 4 install mac -->
@@ -355,8 +359,9 @@
       <b>Max boost / cut</b> limits the largest change at any frequency.</li>
     <li>It works on <b>everything</b>, on every channel: upmixed stereo, plain stereo with the upmix off,
       and 5.1 from apps.</li>
-    <li><b>Keep overall level</b> (on by default) leaves the volume where it was and softly limits only
-      the peaks; untick it and the volume is lowered by the size of the largest boost instead, which can
+    <li><b>Keep overall level</b> (on by default) leaves the volume where it was; a limiter catches
+      only the peaks that the boost would push past full scale (they are turned down smoothly to
+      &minus;1&nbsp;dBFS, not clipped); untick it and the volume is lowered by the size of the largest boost instead, which can
       never clip.</li>
     <li>Under the sliders in Settings, a <b>graph</b> shows what the filter does with your settings right now:
       how many dB it adds or takes away at each frequency. It redraws as you move a slider. While loudness is off
@@ -451,6 +456,9 @@
       your amp is connected to, and that it allows exclusive mode (Sound settings ▸ the device ▸
       <span class="ui">Advanced</span>). Check the amp is set to the right input. If the status line says
       Starting… for long, switch Surround Bridge off and on.</td></tr>
+    <tr><td>"Exclusive mode is off for …"</td><td>Click <span class="ui">Open the Sound control panel</span> in the flyout,
+      double-click your HDMI/optical device, and on the <span class="ui">Advanced</span> tab tick
+      <span class="ui">Allow applications to take exclusive control of this device</span>. Surround Bridge starts by itself.</td></tr>
     <tr><td>"The virtual audio cable isn't installed"</td><td>Click <span class="ui">Install VB-Audio Virtual Cable…</span> in
       the flyout and then <span class="ui">Install Driver</span> in VB-Audio's window. If it still doesn't appear,
       restart Windows.</td></tr>

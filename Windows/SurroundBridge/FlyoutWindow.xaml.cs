@@ -46,6 +46,16 @@ public partial class FlyoutWindow : Window
             case BridgeState.NoOutput:
                 text = "Connect your TV, receiver or soundbar (HDMI or optical) and switch it on; Surround Bridge starts by itself when it appears.";
                 break;
+            case BridgeState.Failed when model.ExclusiveOff:
+                var dev = model.SelectedOutput?.Name ?? "your HDMI/optical output";
+                text = model.FailureDetail.Contains("speakers", StringComparison.Ordinal)
+                    ? model.FailureDetail
+                    : $"Windows doesn't let apps take exclusive control of {dev}, and Dolby Digital, DTS and multichannel PCM need it. " +
+                      $"In the Sound control panel, open {dev} > Properties > Advanced and tick \"Allow applications to take exclusive " +
+                      "control of this device\". Surround Bridge starts by itself once it's allowed.";
+                button = "Open the Sound control panel";
+                noticeAction = OpenSoundPanel;
+                break;
             case BridgeState.Failed:
                 text = "It couldn't start. Check that nothing else is using the HDMI/optical output exclusively, then turn it off and on again.";
                 break;
@@ -57,6 +67,12 @@ public partial class FlyoutWindow : Window
     }
 
     private void Notice_Click(object sender, RoutedEventArgs e) => noticeAction?.Invoke();
+
+    private static void OpenSoundPanel()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("control.exe", "mmsys.cpl") { UseShellExecute = true }); }
+        catch { }
+    }
 
     public void Toggle()
     {

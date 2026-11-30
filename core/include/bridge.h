@@ -27,7 +27,7 @@ typedef struct {
     int strength_pct;   // 0..100: scales the whole correction
     int limit_db;       // 3..30: largest boost or cut at any frequency
     int extrapolate;    // evaluate the formula outside the standard's 20..90 phon range
-    int keep_level;     // 1: no headroom cut (peaks are soft-limited), 0: volume lowered by the largest boost
+    int keep_level;     // 1: no headroom cut (peaks go through a limiter), 0: volume lowered by the largest boost
 } PCLoudness;
 
 // SB_CODEC_PCM: no encoding; multichannel PCM with exclusive access (for HDMI receivers; optical

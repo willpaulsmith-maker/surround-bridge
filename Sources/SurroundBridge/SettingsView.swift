@@ -156,7 +156,7 @@ struct LoudnessSliders: View {
                 row("Reference level", int(\.refDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }.disabled(!on)
                 row("Strength", int(\.strengthPct), 0...100, step: 1) { "\(Int($0))%" }.disabled(!on)
                 row("Max boost / cut", int(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }.disabled(!on)
-                Toggle("Keep overall level (peaks are soft-limited)", isOn: flag(\.keepLevel)).disabled(!on)
+                Toggle("Keep overall level (peaks are limited)", isOn: flag(\.keepLevel)).disabled(!on)
                 Toggle("Extend beyond the standard's range (20-90 phon)", isOn: flag(\.extrapolate)).disabled(!on)
                 LoudnessCurveView(settings: model.loudness)   // what the filter does with these settings
             }

@@ -286,6 +286,10 @@ public sealed class BridgeModel : INotifyPropertyChanged
         }
     }
     private string failure = "";
+    /// The start failed because Windows doesn't allow exclusive control of the output
+    /// (Sound > device > Properties > Advanced). AC3/DTS can't work without it.
+    public bool ExclusiveOff => state == BridgeState.Failed && failure.StartsWith("Exclusive mode is turned off", StringComparison.Ordinal);
+    public string FailureDetail => failure;
     public bool IsRunning => state == BridgeState.Running;
 
     public OutputDevice[] Outputs { get; private set; } = Array.Empty<OutputDevice>();
@@ -310,6 +314,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
                                + $"{SelectedOutput?.Name ?? "output"} · ~{Math.Round(status.latency_ms)} ms",
         BridgeState.NoVirtualDevice => "The virtual audio cable isn't installed",
         BridgeState.NoOutput => $"{(s.outputName.Length > 0 ? s.outputName : "The HDMI/optical output")} isn't connected",
+        _ when ExclusiveOff => $"Exclusive mode is off for {SelectedOutput?.Name ?? "the output"}",
         _ => failure,
     };
 

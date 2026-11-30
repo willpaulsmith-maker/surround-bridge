@@ -14,7 +14,7 @@ public sealed record LoudnessSettings
     public int StrengthPct { get; init; } = 100;      // 0..100
     public int LimitDb { get; init; } = 15;           // 3..30: the largest boost or cut anywhere
     public bool Extrapolate { get; init; } = true;    // go beyond the standard's 20..90 phon range
-    public bool KeepLevel { get; init; } = true;      // no headroom cut: peaks are soft-limited instead
+    public bool KeepLevel { get; init; } = true;      // no headroom cut: peaks go through a limiter instead
 
     [JsonIgnore] internal Native.PCLoudness Engine => new()
     {

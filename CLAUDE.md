@@ -11,8 +11,10 @@ docs/PLAN.md the roadmap.
   deviation(listen) - deviation(ref), x strength, clamped to the limit), run on the finished output
   in `bridge.c` `loud_apply` (called from `send_bursts`/`send_pcm`, before `update_out_peaks`, so every
   path, the 2.0 stream and the meters see it). `PCLoudness` / `sb_bridge_set_loudness` in bridge.h.
-  Off or listen = ref -> no biquads -> bit-exact bypass; keep_level soft-clips above 0.95 (tanh), else
-  a preamp cut by the cascade's peak. Parameters ramp per call (listen/ref 2 dB, strength 5%, limit
+  Off or listen = ref -> no biquads -> bit-exact bypass; else a preamp cut by the cascade's peak (keep_level off). A limiter runs after the cascade either way
+  (2026-11-30, replaced a tanh soft clip above 0.95 that audibly clipped: 3rd harmonic -10 dB on a 40 Hz tone):
+  linked across channels, no latency, instant attack, 30 ms hold, 250 ms release, ceiling -1 dBFS; regress
+  "keep level: limited" (peak, harmonics < -45 dB, gain recovers after a burst). Parameters ramp per call (listen/ref 2 dB, strength 5%, limit
   2 dB) with a warm-started refit (2 correction passes of the precomputed least-squares solve, 3 cold); the first call after start / `pcm_reopen` takes the
   targets directly. Bands keep their filter state slot as bands come and go. The old shelves are
   gone from bridge.c; `PCUpmix.bass_db/treble_db` remain (zeroed) so pc_upmix.* stays the Player's.
@@ -60,6 +62,15 @@ docs/PLAN.md the roadmap.
 - Next: test the app live with the TV (on our device), lip sync check.
 
 ## Windows port (started 2026-11-22)
+- **Exclusive mode switched off (1.4.1, 2026-11-30):** with "Allow applications to take exclusive control" unticked
+  every exclusive IsFormatSupported fails, and the bridge blamed the TV. `audio_wasapi.c` reads the endpoint property
+  `{b3f8fa53-0004-438e-9003-51a46e139bfc},3` (+ AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED from a plain 2ch PCM check) and
+  fails with "Exclusive mode is turned off for '<name>'..."; `pcad_exclusive_allowed` / `pc_out_exclusive_allowed`.
+  A change of that property fires the device-change callback, so the app (Failed state) retries by itself.
+  PCM then falls back to shared mode (`b->pcm_shared`, 48 kHz via AUTOCONVERTPCM, the mix format's channels and
+  mask) if Windows' speaker setup has the channels; no 2.0 reopening there. AC3/DTS have no fallback. Flyout:
+  `BridgeModel.ExclusiveOff`, a notice with "Open the Sound control panel" (mmsys.cpl). **Not run on Windows yet**
+  (compiled with mingw -fsyntax-only only).
 - **Built:** `scripts/build_win.ps1` (VS 2022 Build Tools: clang-cl 19 + CMake + Ninja, `CMakeLists.txt`)
   → `.build\win-release\sbridge.exe`. FFmpeg: `vendor/ffmpeg/windows-x64`, else `..\music_player`'s
   (same options). Clean build, no warnings.

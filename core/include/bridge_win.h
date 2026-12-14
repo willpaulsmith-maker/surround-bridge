@@ -15,6 +15,9 @@ PC_API int sb_win_default_output(int role, char *uid, int len);
 // Makes uid the default render endpoint for that role. 0 on success.
 // Uses the undocumented IPolicyConfig interface, as Windows' own Sound settings do.
 PC_API int sb_win_set_default_output(int role, const char *uid);
+// The master volume of a render endpoint (the virtual cable's "CABLE Input", for Follow the
+// volume) in dB into *db: 0 at full, negative below. 0 on success.
+PC_API int sb_win_endpoint_volume_db(const char *uid, float *db);
 
 #ifdef __cplusplus
 }

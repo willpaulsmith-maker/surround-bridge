@@ -52,6 +52,16 @@ internal static unsafe class Native
         public int limit_db;
         public int extrapolate;
         public int keep_level;
+        // appended 2026-12-14 (bridge.h): from the ISO 226 Loudness APO
+        public int treble_mode;        // above 12.5 kHz: 0 fade, 1 hold, 2 continue the slope (up to the bass boost)
+        public int follow_volume;      // 1: listen_db is the level at full volume, volume_db is added
+        public float volume_db;        // the followed volume (0 = full)
+        public int vinyl;
+        public int vinyl_amount_pct;   // 0..300
+        public int vinyl_mono_hz;      // < 40 = off, up to 300
+        public int vinyl_warmth_pct;   // 0..300
+        public int vinyl_noise_pct;    // 0..100
+        public int vinyl_wow_pct;      // 0..100
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -103,6 +113,9 @@ internal static unsafe class Native
     /// The loudness filter's response for these settings (core/pc_loudness.h), for the curve in Settings.
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int pc_vinyl_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int sb_win_endpoint_volume_db(byte[] uid, out float db);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_status(IntPtr b, out SBStatus st);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int sb_list_inputs([Out] PCDevice[] o, int max);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int sb_list_outputs([Out] PCDevice[] o, int max);
@@ -146,4 +159,10 @@ internal static unsafe class Native
     }
 
     public static bool SetDefaultOutput(int role, string uid) => sb_win_set_default_output(role, Utf8z(uid)) == 0;
+    /// A render endpoint's master volume in dB (0 = full), or null if it can't be read.
+    public static float? EndpointVolumeDb(string uid)
+    {
+        try { return sb_win_endpoint_volume_db(Utf8z(uid), out var db) == 0 ? Math.Min(0f, db) : null; }
+        catch (EntryPointNotFoundException) { return null; }
+    }
 }

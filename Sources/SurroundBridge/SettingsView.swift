@@ -84,8 +84,49 @@ struct UpmixSettingsView: View {
                 LoudnessSliders(compact: false)
                 note("Quiet sound loses bass first, and treble too, to the ear (the ISO 226 equal-loudness curves, the modern Fletcher-Munson). Set Listening to roughly how loud it is at your ears (a phone sound meter helps) and the filter adds back what the ear is missing compared with the Reference level, where the music sounds right. It works on everything: upmixed stereo, plain stereo with the upmix off and 5.1 from apps that output it, on every channel, before the sound goes to any output. It stays as you set it when you change the upmix mode.")
             } header: { Text("Loudness") }
+            Section {
+                VinylSliders()
+                note("The same Vinyl feel as the ISO 226 Loudness program: before the loudness filter, on every channel but the subwoofer. Its tone shows on the Loudness graph as a dashed line.")
+            } header: { Text("Vinyl feel") }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The Vinyl feel stage (2026-12-14, from the ISO 226 Loudness APO): part of LoudnessSettings.
+struct VinylSliders: View {
+    @EnvironmentObject var model: BridgeModel
+
+    private func int(_ kp: WritableKeyPath<LoudnessSettings, Int>) -> Binding<Double> {
+        let model = self.model
+        return Binding(get: { MainActor.assumeIsolated { Double(model.loudness[keyPath: kp]) } },
+                       set: { v in MainActor.assumeIsolated { model.loudness[keyPath: kp] = Int(v.rounded()) } })
+    }
+
+    var body: some View {
+        let model = self.model
+        let on = model.loudness.vinyl
+        Group {
+            Toggle("Vinyl feel", isOn: Binding(get: { MainActor.assumeIsolated { model.loudness.vinyl } },
+                                               set: { v in MainActor.assumeIsolated { model.loudness.vinyl = v } }))
+                .help("Sound like a record on a turntable.")
+            row("Vinyl amount", int(\.vinylAmountPct), 0...300, step: 5) { "\(Int($0))%" }.disabled(!on)
+                .help("Warmth around 200 Hz, softer mids and top, narrower stereo. 100% is subtle; the top-end cut and mid dip reach their full depth only at 300%.")
+            row("Mono bass below", int(\.vinylMonoHz), 0...300, step: 10) { $0 < 40 ? "off" : "\(Int($0)) Hz" }.disabled(!on)
+            row("Warmth", int(\.vinylWarmthPct), 0...300, step: 5) { "\(Int($0))%" }.disabled(!on)
+            row("Surface noise", int(\.vinylNoisePct), 0...100, step: 5) { $0 == 0 ? "off" : "\(Int($0))%" }.disabled(!on)
+                .help("Hiss, ticks and the odd pop, only while something plays.")
+            row("Wow & flutter", int(\.vinylWowPct), 0...100, step: 5) { $0 == 0 ? "off" : "\(Int($0))%" }.disabled(!on)
+                .help("A slow pitch wobble like a turntable's, up to about 0.3%. Adds about 2 ms of delay while on.")
+        }
+    }
+
+    private func row(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, step: Double,
+                     _ label: @escaping (Double) -> String) -> some View {
+        HStack {
+            Slider(value: value, in: range, step: step) { Text(title) }
+            Text(label(value.wrappedValue)).monospacedDigit().frame(width: 96, alignment: .trailing)
+        }
     }
 }
 
@@ -145,6 +186,12 @@ struct LoudnessSliders: View {
                        set: { v in MainActor.assumeIsolated { model.loudness[keyPath: kp] = v } })
     }
 
+    private var modeBinding: Binding<Int> {
+        let model = self.model
+        return Binding(get: { MainActor.assumeIsolated { model.loudness.trebleMode } },
+                       set: { v in MainActor.assumeIsolated { model.loudness.trebleMode = v } })
+    }
+
     var body: some View {
         let on = model.loudness.enabled
         Group {
@@ -158,7 +205,17 @@ struct LoudnessSliders: View {
                 row("Max boost / cut", int(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }.disabled(!on)
                 Toggle("Keep overall level (peaks are limited)", isOn: flag(\.keepLevel)).disabled(!on)
                 Toggle("Extend beyond the standard's range (20-90 phon)", isOn: flag(\.extrapolate)).disabled(!on)
-                LoudnessCurveView(settings: model.loudness)   // what the filter does with these settings
+                Toggle("Follow the volume (Listening = the level at full volume)", isOn: flag(\.followVolume)).disabled(!on)
+                    .help("Set Listening for full volume on the Surround Bridge device; turning that down then adds more loudness correction, like a hi-fi amplifier's loudness control. The amplifier's own volume can't be seen.")
+                if model.loudness.followVolume {
+                    LabeledContent("Listening level now", value: "\(max(0, Int((Float(model.loudness.listenDb) + model.followedVolumeDb).rounded()))) dB SPL")
+                }
+                Picker("Above 12.5 kHz", selection: modeBinding) {
+                    Text("Fade the boost to flat (ISO 226 has no data there)").tag(0)
+                    Text("Hold the 12.5 kHz boost up to 20 kHz").tag(1)
+                    Text("Continue the slope, up to the bass boost").tag(2)
+                }.disabled(!on)
+                LoudnessCurveView(settings: model.loudness, volumeDb: model.followedVolumeDb)   // what the filter does with these settings
             }
         }
     }
@@ -236,6 +293,7 @@ struct AboutView: View {
             Section {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development build")
                 note("Surround Bridge sends everything your Mac plays to your amp as Dolby Digital or DTS surround, upmixing stereo to 5.1 on the way. It's a sister app of Surround Player.")
+                Link("Open the user manual", destination: URL(string: "https://github.com/willpaulsmith-maker/surround-bridge/blob/releases/Surround-Bridge-User-Manual.pdf")!)
             }
             Section {
                 note("Apps play into the Surround Bridge audio device, built from the source code of BlackHole by Existential Audio Inc. under the GNU GPL v3. It isn't an official BlackHole build, and Existential Audio doesn't make or support it.")

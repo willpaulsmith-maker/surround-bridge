@@ -87,6 +87,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
         timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) => Tick();
         timer.Start();
+        StartVolumeWatch();
 
         if (!autostart) s.enabled = false;
         else if (Environment.GetEnvironmentVariable("SURROUND_BRIDGE_AUTOSTART") != null) s.enabled = true;
@@ -246,7 +247,10 @@ public sealed class BridgeModel : INotifyPropertyChanged
             s.Save();
             PushLoudness();
             foreach (var n in new[] { nameof(Loudness), nameof(LoudEnabled), nameof(ListenDb), nameof(RefDb), nameof(StrengthPct), nameof(LimitDb),
-                                      nameof(LoudExtrapolate), nameof(LoudKeepLevel), nameof(ListenLabel), nameof(RefLabel), nameof(StrengthLabel), nameof(LimitLabel) })
+                                      nameof(LoudExtrapolate), nameof(LoudKeepLevel), nameof(ListenLabel), nameof(RefLabel), nameof(StrengthLabel), nameof(LimitLabel),
+                                      nameof(TrebleMode), nameof(LoudFollowVolume), nameof(Vinyl), nameof(VinylAmount), nameof(VinylMonoHz), nameof(VinylWarmth),
+                                      nameof(VinylNoise), nameof(VinylWow), nameof(VinylAmountLabel), nameof(VinylMonoLabel), nameof(VinylWarmthLabel),
+                                      nameof(VinylNoiseLabel), nameof(VinylWowLabel) })
                 Changed(n);
         }
     }
@@ -259,14 +263,55 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public double LimitDb { get => s.loudness.LimitDb; set { var v = (int)Math.Round(value); if (v != s.loudness.LimitDb) Loudness = s.loudness with { LimitDb = v }; } }
     public bool LoudExtrapolate { get => s.loudness.Extrapolate; set { if (value != s.loudness.Extrapolate) Loudness = s.loudness with { Extrapolate = value }; } }
     public bool LoudKeepLevel { get => s.loudness.KeepLevel; set { if (value != s.loudness.KeepLevel) Loudness = s.loudness with { KeepLevel = value }; } }
-    public string ListenLabel => $"{s.loudness.ListenDb} dB SPL";
+    public string ListenLabel => s.loudness.FollowVolume
+        ? $"{s.loudness.ListenDb} (now {Math.Max(0, (int)Math.Round(s.loudness.ListenDb + cableVolDb))})"
+        : $"{s.loudness.ListenDb} dB SPL";
     public string RefLabel => $"{s.loudness.RefDb} dB SPL";
     public string StrengthLabel => $"{s.loudness.StrengthPct}%";
     public string LimitLabel => $"{s.loudness.LimitDb} dB";
 
+    // above 12.5 kHz (no ISO 226 data): 0 fade to flat, 1 hold the 12.5 kHz boost, 2 continue the slope up to the bass boost
+    public int TrebleMode { get => s.loudness.TrebleMode; set { var v = Math.Clamp(value, 0, 2); if (v != s.loudness.TrebleMode) Loudness = s.loudness with { TrebleMode = v }; } }
+    // Follow the volume: Listening is the level at full volume, and the virtual cable's volume (what apps
+    // play into, so before the bridge) moves it, like a hi-fi amplifier's loudness control
+    public bool LoudFollowVolume { get => s.loudness.FollowVolume; set { if (value != s.loudness.FollowVolume) Loudness = s.loudness with { FollowVolume = value }; } }
+    /// The engine settings as they run now (the followed volume included): what the curve draws.
+    public Native.PCLoudness LoudnessEngine => s.loudness.EngineAt(cableVolDb);
+    // Vinyl feel (2026-12-14, from the ISO 226 Loudness APO): before the loudness filter, every path
+    public bool Vinyl { get => s.loudness.Vinyl; set { if (value != s.loudness.Vinyl) Loudness = s.loudness with { Vinyl = value }; } }
+    public double VinylAmount { get => s.loudness.VinylAmountPct; set { var v = (int)Math.Round(value); if (v != s.loudness.VinylAmountPct) Loudness = s.loudness with { VinylAmountPct = v }; } }
+    public double VinylMonoHz { get => s.loudness.VinylMonoHz; set { var v = (int)Math.Round(value); if (v != s.loudness.VinylMonoHz) Loudness = s.loudness with { VinylMonoHz = v }; } }
+    public double VinylWarmth { get => s.loudness.VinylWarmthPct; set { var v = (int)Math.Round(value); if (v != s.loudness.VinylWarmthPct) Loudness = s.loudness with { VinylWarmthPct = v }; } }
+    public double VinylNoise { get => s.loudness.VinylNoisePct; set { var v = (int)Math.Round(value); if (v != s.loudness.VinylNoisePct) Loudness = s.loudness with { VinylNoisePct = v }; } }
+    public double VinylWow { get => s.loudness.VinylWowPct; set { var v = (int)Math.Round(value); if (v != s.loudness.VinylWowPct) Loudness = s.loudness with { VinylWowPct = v }; } }
+    public string VinylAmountLabel => $"{s.loudness.VinylAmountPct}%";
+    public string VinylMonoLabel => s.loudness.VinylMonoHz < 40 ? "off" : $"{s.loudness.VinylMonoHz} Hz";
+    public string VinylWarmthLabel => $"{s.loudness.VinylWarmthPct}%";
+    public string VinylNoiseLabel => s.loudness.VinylNoisePct == 0 ? "off" : $"{s.loudness.VinylNoisePct}%";
+    public string VinylWowLabel => s.loudness.VinylWowPct == 0 ? "off" : $"{s.loudness.VinylWowPct}%";
+
+    // the virtual cable's volume (dB, 0 = full), watched 5 times a second while Follow the volume is on
+    private float cableVolDb;
+    private System.Threading.Timer? volTimer;
+    private void StartVolumeWatch()
+    {
+        volTimer = new System.Threading.Timer(_ =>
+        {
+            if (!s.loudness.FollowVolume || cableRenderUid is not { } uid) return;
+            if (Native.EndpointVolumeDb(uid) is not { } v || Math.Abs(v - cableVolDb) < 0.1f) return;
+            ui.BeginInvoke(() =>
+            {
+                cableVolDb = v;
+                PushLoudness();
+                Changed(nameof(ListenLabel));
+                Changed(nameof(LoudnessEngine));
+            });
+        }, null, 300, 200);
+    }
+
     private void PushLoudness()
     {
-        var l = s.loudness.Engine;
+        var l = s.loudness.EngineAt(cableVolDb);
         var b = bridge;
         queue.Post(() => Native.sb_bridge_set_loudness(b, ref l));
     }

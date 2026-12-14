@@ -43,6 +43,17 @@ enum AudioSystem {
         return r == noErr && id != kAudioObjectUnknown ? id : nil
     }
 
+    /// A device's output volume in dB (0 = full), from its master volume control; nil if it has none.
+    static func outputVolumeDb(_ id: AudioDeviceID) -> Float? {
+        var a = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyVolumeDecibels, mScope: kAudioDevicePropertyScopeOutput,
+                                           mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectHasProperty(id, &a) else { return nil }
+        var db: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
+        guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &db) == noErr else { return nil }
+        return min(0, db)
+    }
+
     static func uid(of id: AudioDeviceID) -> String? {
         var a = addr(kAudioDevicePropertyDeviceUID)
         var cf: Unmanaged<CFString>?

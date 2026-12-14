@@ -18,6 +18,8 @@ public sealed class LoudnessCurve : FrameworkElement
     private BridgeModel? _model;
     private bool _have;
     private string? _error;   // why there's no curve (shown on the graph instead of a silent flat line)
+    private readonly double[] _vf = new double[N], _vg = new double[N];
+    private bool _haveVinyl;
 
     public LoudnessCurve()
     {
@@ -35,7 +37,8 @@ public sealed class LoudnessCurve : FrameworkElement
 
     private void OnModel(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(BridgeModel.Loudness)) Recompute();
+        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(BridgeModel.Loudness) || e.PropertyName == nameof(BridgeModel.LoudnessEngine))
+            Recompute();
     }
 
     private void Recompute()
@@ -47,9 +50,14 @@ public sealed class LoudnessCurve : FrameworkElement
             try
             {
                 // computed as if switched on, so the sliders' effect shows even while it's off (drawn as a preview)
-                var l = _model.Loudness.Engine;
+                var l = _model.LoudnessEngine;   // with the followed volume, if that's on
                 l.enabled = 1;
                 _have = Native.pc_loudness_curve(ref l, 48000, N, _f, _g) == N;
+                // the Vinyl feel's tone, drawn beside it when that's on
+                _haveVinyl = false;
+                if (_model.Vinyl)
+                    try { _haveVinyl = Native.pc_vinyl_curve(ref l, 48000, N, _vf, _vg) == N; }
+                    catch (EntryPointNotFoundException) { }
                 if (!_have) _error = "Curve unavailable (the engine returned nothing)";
             }
             catch (DllNotFoundException) { _error = "Curve unavailable: bridgecore.dll not found"; }
@@ -74,6 +82,7 @@ public sealed class LoudnessCurve : FrameworkElement
         // range: at least -6..+6 dB, widened to whole 5 dB steps around the curve
         double lo = -6, hi = 6;
         if (_have) foreach (var g in _g) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
+        if (_haveVinyl) foreach (var g in _vg) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
         lo = Math.Floor(lo / 5) * 5; hi = Math.Ceiling(hi / 5) * 5;
         const double left = 34, right = 6, top = 6, bottom = 18;
         double pw = w - left - right, ph = h - top - bottom;
@@ -119,5 +128,20 @@ public sealed class LoudnessCurve : FrameworkElement
         dc.DrawGeometry(null, pen, geo);
         var caption = Label(on ? "dB, as the filter runs now" : "Off: a preview. Tick Loudness compensation to apply it");
         dc.DrawText(caption, new Point(left + pw - caption.Width - 2, top + 1));
+        if (_haveVinyl)
+        {
+            var vgeo = new StreamGeometry();
+            using (var ctx = vgeo.Open())
+            {
+                ctx.BeginFigure(new Point(X(_vf[0]), Y(_vg[0])), false, false);
+                for (int i = 1; i < N; i++) ctx.LineTo(new Point(X(_vf[i]), Y(_vg[i])), true, true);
+            }
+            vgeo.Freeze();
+            var vbrush = new SolidColorBrush(Color.FromRgb(0xC8, 0x7A, 0x2E));
+            dc.DrawGeometry(null, new Pen(vbrush, 1.5) { LineJoin = PenLineJoin.Round, DashStyle = new DashStyle(new double[] { 4, 2 }, 0) }, vgeo);
+            var vc = Label("- - Vinyl feel tone");
+            vc.SetForegroundBrush(vbrush);
+            dc.DrawText(vc, new Point(left + pw - vc.Width - 2, top + 1 + caption.Height));
+        }
     }
 }

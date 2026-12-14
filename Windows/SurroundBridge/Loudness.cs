@@ -15,8 +15,18 @@ public sealed record LoudnessSettings
     public int LimitDb { get; init; } = 15;           // 3..30: the largest boost or cut anywhere
     public bool Extrapolate { get; init; } = true;    // go beyond the standard's 20..90 phon range
     public bool KeepLevel { get; init; } = true;      // no headroom cut: peaks go through a limiter instead
+    // 2026-12-14, from the ISO 226 Loudness APO
+    public int TrebleMode { get; init; }              // above 12.5 kHz: 0 fade to flat, 1 hold, 2 continue the slope
+    public bool FollowVolume { get; init; }           // ListenDb is the level at full volume; the cable's volume moves it
+    public bool Vinyl { get; init; }                  // the Vinyl feel stage
+    public int VinylAmountPct { get; init; } = 100;   // 0..300
+    public int VinylMonoHz { get; init; } = 150;      // < 40 = off
+    public int VinylWarmthPct { get; init; } = 30;    // 0..300
+    public int VinylNoisePct { get; init; }           // 0..100
+    public int VinylWowPct { get; init; }             // 0..100
 
-    [JsonIgnore] internal Native.PCLoudness Engine => new()
+    /// The engine's settings, with the followed volume (dB, 0 = full).
+    internal Native.PCLoudness EngineAt(float volumeDb) => new()
     {
         enabled = Enabled ? 1 : 0,
         listen_db = ListenDb,
@@ -25,5 +35,15 @@ public sealed record LoudnessSettings
         limit_db = LimitDb,
         extrapolate = Extrapolate ? 1 : 0,
         keep_level = KeepLevel ? 1 : 0,
+        treble_mode = TrebleMode,
+        follow_volume = FollowVolume ? 1 : 0,
+        volume_db = volumeDb,
+        vinyl = Vinyl ? 1 : 0,
+        vinyl_amount_pct = VinylAmountPct,
+        vinyl_mono_hz = VinylMonoHz,
+        vinyl_warmth_pct = VinylWarmthPct,
+        vinyl_noise_pct = VinylNoisePct,
+        vinyl_wow_pct = VinylWowPct,
     };
+    [JsonIgnore] internal Native.PCLoudness Engine => EngineAt(0);
 }

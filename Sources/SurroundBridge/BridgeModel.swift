@@ -108,6 +108,7 @@ final class BridgeModel: ObservableObject {
     private init() {
         pushUpmix()
         pushLoudness()
+        startVolumeWatch()
         refreshDevices()
         restoreOutputAfterCrash()
         listeners = AudioSystem.watch { [weak self] in MainActor.assumeIsolated { self?.devicesChanged() } }
@@ -268,8 +269,24 @@ final class BridgeModel: ObservableObject {
         queue.sync { sb_bridge_stop(bridge) }
     }
 
+    /// The Surround Bridge device's volume (dB, 0 = full): what Follow the volume follows. The device
+    /// applies it to what apps play, before the bridge, like the volume knob a loudness control sits on.
+    @Published private(set) var followedVolumeDb: Float = 0
+    private var volumeTimer: Timer?
+    private func startVolumeWatch() {
+        volumeTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.loudness.followVolume, let uid = self.virtualDeviceUID,
+                      let id = AudioSystem.device(uid: uid), let v = AudioSystem.outputVolumeDb(id),
+                      abs(v - self.followedVolumeDb) >= 0.1 else { return }
+                self.followedVolumeDb = v
+                self.pushLoudness()
+            }
+        }
+    }
+
     private func pushLoudness() {
-        var l = loudness.engine
+        var l = loudness.engine(volumeDb: followedVolumeDb)
         let bridge = self.bridge
         queue.async { sb_bridge_set_loudness(bridge, &l) }
     }

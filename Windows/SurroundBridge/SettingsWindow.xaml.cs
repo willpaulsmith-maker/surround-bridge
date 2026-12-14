@@ -57,6 +57,13 @@ public partial class SettingsWindow : Window
 
     private void CableSite_Click(object sender, RoutedEventArgs e) => CableSetup.OpenWebsite();
 
+    // the user manual: the PDF published beside the downloads
+    private void Manual_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("https://github.com/willpaulsmith-maker/surround-bridge/blob/releases/Surround-Bridge-User-Manual.pdf") { UseShellExecute = true }); }
+        catch { }
+    }
+
     private void Uninstall_Click(object sender, RoutedEventArgs e)
     {
         // the uninstaller runs as its own process: it asks this one to quit (restoring the sound output)

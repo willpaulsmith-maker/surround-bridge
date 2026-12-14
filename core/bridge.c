@@ -178,7 +178,8 @@ static void loud_apply(SBBridge *b, uint8_t **d, int n) {
     }
     int f = b->fmt == AV_SAMPLE_FMT_FLTP ? PC_LOUD_FLTP : b->fmt == AV_SAMPLE_FMT_FLT ? PC_LOUD_FLT
           : b->fmt == AV_SAMPLE_FMT_S32 ? PC_LOUD_S32 : -1;
-    if (f >= 0) pc_loud_process(b->loud, (void **)d, n, b->enc_layout.nb_channels, f);
+    uint64_t mask = b->enc_layout.order == AV_CHANNEL_ORDER_NATIVE ? b->enc_layout.u.mask : 0;
+    if (f >= 0) pc_loud_process(b->loud, (void **)d, n, b->enc_layout.nb_channels, f, mask);
 }
 
 int sb_list_inputs(PCDevice *out, int max) {

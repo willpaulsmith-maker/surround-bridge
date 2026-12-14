@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <mmdeviceapi.h>
+#include <endpointvolume.h>
 
 #include "bridge_win.h"
 
@@ -77,6 +78,28 @@ int sb_win_set_default_output(int role, const char *uid) {
     }
     pc->lpVtbl->Release(pc);
     return SUCCEEDED(hr) ? 0 : -1;
+}
+
+static const IID do_IID_IAudioEndpointVolume = {0x5CDF2C82, 0x841E, 0x4546, {0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A}};
+
+int sb_win_endpoint_volume_db(const char *uid, float *db) {
+    if (!uid || !uid[0] || !db) return -1;
+    WCHAR w[512];
+    if (!MultiByteToWideChar(CP_UTF8, 0, uid, -1, w, 512)) return -1;
+    ensure_mta();
+    IMMDeviceEnumerator *e = NULL;
+    IMMDevice *d = NULL;
+    IAudioEndpointVolume *v = NULL;
+    int rc = -1;
+    if (SUCCEEDED(CoCreateInstance(&do_CLSID_MMDeviceEnumerator, NULL, CLSCTX_ALL, &do_IID_IMMDeviceEnumerator, (void **)&e)) &&
+        SUCCEEDED(IMMDeviceEnumerator_GetDevice(e, w, &d)) &&
+        SUCCEEDED(IMMDevice_Activate(d, &do_IID_IAudioEndpointVolume, CLSCTX_ALL, NULL, (void **)&v)) &&
+        SUCCEEDED(IAudioEndpointVolume_GetMasterVolumeLevel(v, db)))
+        rc = 0;
+    if (v) IAudioEndpointVolume_Release(v);
+    if (d) IMMDevice_Release(d);
+    if (e) IMMDeviceEnumerator_Release(e);
+    return rc;
 }
 
 #endif

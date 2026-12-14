@@ -58,6 +58,18 @@
                       ToolTip="Ticked: the volume stays where it was and only peaks near full scale are limited. Unticked: the volume is lowered by the size of the largest boost, which can never clip." />
             <CheckBox Content="Extend beyond the standard's range (20-90 phon)" IsChecked="{Binding LoudExtrapolate}" IsEnabled="{Binding LoudEnabled}" Margin="0,6,0,0"
                       ToolTip="ISO 226 only covers 20 to 90 phon. Ticked, the formula is extended over the whole 10-120 dB range." />
+            <CheckBox Content="Follow the volume (Listening = the level at full volume)" IsChecked="{Binding LoudFollowVolume}" IsEnabled="{Binding LoudEnabled}" Margin="0,6,0,0"
+                      ToolTip="Set Listening for full volume on CABLE Input (what apps play into); turning that volume down then adds more loudness correction, like a hi-fi amplifier's loudness control. The amplifier's own volume can't be seen." />
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Above 12.5 kHz" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" ItemsSource="{x:Static local:Options.TrebleModes}" SelectedValuePath="Value"
+                          SelectedValue="{Binding TrebleMode}" IsEnabled="{Binding LoudEnabled}" AutomationProperties.Name="Treble above 12.5 kHz"
+                          ToolTip="ISO 226 has no data above 12.5 kHz: fade the treble boost to flat, hold it, or carry on its slope (never past the bass boost)." />
+            </Grid>
         </StackPanel>
 
         <!-- what the filter does with these settings, from the engine (LoudnessCurve.cs) -->

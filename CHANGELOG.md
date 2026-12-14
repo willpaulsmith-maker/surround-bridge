@@ -1,5 +1,21 @@
 # Changelog
 
+## [Windows 1.5.0 / Mac 1.4.0] — 2026-12-14
+
+### Added
+- **Treble above 12.5 kHz** (Settings ▸ Loudness): ISO 226 has no data there, so choose: fade the
+  boost to flat (as before), hold the 12.5 kHz boost to 20 kHz, or continue the slope, never past the
+  bass boost.
+- **Vinyl feel**: the stage from the ISO 226 Loudness program, before the loudness filter on every
+  channel but the LFE. Vinyl amount (0-300%: warmth around 200 Hz, softer mids and top, narrower
+  stereo), mono bass below a frequency, warmth (phono-stage harmonics), surface noise (only while
+  something plays) and wow & flutter (about 2 ms of delay while on). Its tone is drawn on the
+  loudness graph as a dashed line.
+- **About: Open the user manual.**
+- **Follow the volume** (Settings ▸ Upmix ▸ Loudness): Listening becomes the level at full volume,
+  and the volume of the device apps play into (Windows: CABLE Input; Mac: the Surround Bridge device)
+  is added to it, read five times a second, like a hi-fi amplifier's loudness control.
+
 ## [Windows 1.4.1 / Mac 1.3.1] — 2026-11-30
 
 ### Fixed

@@ -36,6 +36,18 @@ docs/PLAN.md the roadmap.
   the real machines. Docs: docs/manual/manual.html chapter 6 text is updated; screenshots and PDF
   still show the old tone sliders until `scripts\make_manual.ps1` is rerun.
 
+- **Loudness extras (2026-12-14; Bridge Win 1.5.0 / Mac 1.4.0, Player 1.6.0), ported from the ISO 226 APO v19-v25:**
+  `PCLoudness` grew (appended): `treble_mode` (0 fade, 1 hold, 2 continue the slope capped at the 20 Hz gain; extra
+  bands `XBAND` 13k..28k under 0.4 fs, fit grid to 80 kHz), `follow_volume` + `volume_db` (listen = listen_db + volume_db),
+  `vinyl*` (vinyl_dsp.h v25 ported into pc_loudness.c: tone at amount/300 scaling for the 10 kHz shelf and 3.2 kHz dip,
+  mono bass, warmth 2nd+3rd harmonic, noise gated by input <3.2e-5 for 0.3 s, wow ~2.4 ms delay not in latency_ms).
+  `pc_loud_process(..., ch_mask)`: LFE (0x8) untouched by vinyl. `pc_vinyl_curve` for the graph's dashed line.
+  pc_loudness.c is identical in both repos. Tests: regress "From the ISO 226 Loudness APO" block; dump-tool keys
+  treble, follow, vol, vinyl, vamount, vmono, vwarmth, vnoise, vwow. About: "Open the user manual" (releases-branch PDF).
+  Follow volume, Bridge: Windows `sb_win_endpoint_volume_db` (IAudioEndpointVolume of CABLE Input, `BridgeModel`
+  threadpool timer 200 ms; relies on VB-Cable applying its endpoint volume: unverified); Mac
+  `AudioSystem.outputVolumeDb` of the Surround Bridge device (the driver applies gVolume_Master_Value).
+
 ## Status (2026-11-23: Mac 1.2.0 adds multichannel PCM and treble boost, see "Pipeline decisions")
 - **1.0.0: menu-bar app + installer** (`Sources/SurroundBridge`, `scripts/make_installer.sh`). Built and
   inspected; the running path of the app (switch on → DD 5.1 to the TV) is **not yet tested in the

@@ -101,7 +101,7 @@
     <h1>Surround Bridge</h1>
     <div class="sub">Everything your PC plays, sent to your amp as real surround sound</div>
   </div>
-  <div class="meta">User manual · Windows 1.4.1 · November 2026<br>
+  <div class="meta">User manual · Windows 1.5.0 · December 2026<br>
     Also covers the Mac version (macOS 14 or later) where it differs.</div>
 
   <div class="contents">
@@ -181,7 +181,7 @@
   <div class="side wide-text">
     <div>
       <ol class="steps">
-        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.4.1-windows-x64.exe</span> from the
+        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.5.0-windows-x64.exe</span> from the
           project's GitHub page (the <i>releases</i> branch, or the Releases list). It's one file of about
           70 MB with everything included.</li>
         <li><b>Open it.</b> It isn't code-signed yet, so Windows SmartScreen may warn the first time: click
@@ -368,6 +368,25 @@
       the curve is dashed: a preview of what ticking the box would do.</li>
     <li>It stays as you set it when you change the upmix mode. Switched off, the sound is untouched, bit
       for bit. Changes fade in over a fraction of a second.</li>
+    <li><b>Above 12.5 kHz</b> (1.5): the standard has no data past 12.5 kHz, so choose what the treble boost does
+      there: <span class="ui">Fade the boost to flat</span> (as before), <span class="ui">Hold the 12.5 kHz boost</span>
+      up to 20 kHz, or <span class="ui">Continue the slope</span>, never past the bass boost.</li>
+    <li><b>Follow the volume</b> (1.5): set <b>Listening</b> for full volume on <span class="ui">CABLE Input</span>
+      (on the Mac, the <span class="ui">Surround Bridge</span> device), the device that apps play into. Turning that volume
+      down then adds more correction, like the loudness button on a hi-fi amplifier, and the label shows the level it
+      is using now. Your amplifier's own volume knob can't be seen, so leave that at your usual setting.</li>
+  </ul>
+  <h2>Vinyl feel</h2>
+  <p>Settings ▸ Upmix ▸ <b>Vinyl feel</b> (1.5) makes everything sound like a record on a turntable. It is the same
+  stage as in the ISO 226 Loudness program, and runs before the loudness filter on every channel but the subwoofer.</p>
+  <ul>
+    <li><b>Vinyl amount</b> (0&ndash;300%): warmth around 200&nbsp;Hz, softer mids and top, narrower stereo. 100% is subtle;
+      the top-end cut and the mid dip reach their full depth only at 300%.</li>
+    <li><b>Mono bass below</b>: bass under this frequency is made mono, as records are cut (below 40&nbsp;Hz it's off).</li>
+    <li><b>Warmth</b> (0&ndash;300%): phono-stage harmonics, more on loud passages.</li>
+    <li><b>Surface noise</b>: hiss, ticks and the odd pop, only while something plays.</li>
+    <li><b>Wow &amp; flutter</b>: a slow pitch wobble like a turntable's (up to about 0.3%). It adds about 2&nbsp;ms of delay while on.</li>
+    <li>Its tone shows on the Loudness graph as a dashed orange line.</li>
   </ul>
   <figure class="fig-m"><img src="img/settings-loudness.png" alt="Settings, Upmix tab, Loudness section">
     <figcaption>Settings ▸ Upmix, scrolled to the Loudness section, with the graph of the filter.</figcaption></figure>
@@ -394,7 +413,7 @@
         <li><b>Start Surround Bridge when you sign in</b>.</li>
       </ul>
       <p>The <b>Upmix</b> tab has the full sliders, the advanced settings and the loudness controls; <b>About</b>
-      shows the version, the credits and the uninstall button.</p>
+      shows the version, a button that opens this manual, the credits and the uninstall button.</p>
     </div>
     <figure class="fig-m"><img src="img/settings-general.png" alt="Settings, General tab">
       <figcaption>Settings ▸ General.</figcaption></figure>

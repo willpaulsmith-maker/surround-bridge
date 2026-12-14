@@ -276,7 +276,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
     // play into, so before the bridge) moves it, like a hi-fi amplifier's loudness control
     public bool LoudFollowVolume { get => s.loudness.FollowVolume; set { if (value != s.loudness.FollowVolume) Loudness = s.loudness with { FollowVolume = value }; } }
     /// The engine settings as they run now (the followed volume included): what the curve draws.
-    public Native.PCLoudness LoudnessEngine => s.loudness.EngineAt(cableVolDb);
+    internal Native.PCLoudness LoudnessEngine => s.loudness.EngineAt(cableVolDb);
     // Vinyl feel (2026-12-14, from the ISO 226 Loudness APO): before the loudness filter, every path
     public bool Vinyl { get => s.loudness.Vinyl; set { if (value != s.loudness.Vinyl) Loudness = s.loudness with { Vinyl = value }; } }
     public double VinylAmount { get => s.loudness.VinylAmountPct; set { var v = (int)Math.Round(value); if (v != s.loudness.VinylAmountPct) Loudness = s.loudness with { VinylAmountPct = v }; } }

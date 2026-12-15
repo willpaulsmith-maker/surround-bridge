@@ -250,7 +250,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
                                       nameof(LoudExtrapolate), nameof(LoudKeepLevel), nameof(ListenLabel), nameof(RefLabel), nameof(StrengthLabel), nameof(LimitLabel),
                                       nameof(TrebleMode), nameof(LoudFollowVolume), nameof(Vinyl), nameof(VinylAmount), nameof(VinylMonoHz), nameof(VinylWarmth),
                                       nameof(VinylNoise), nameof(VinylWow), nameof(VinylAmountLabel), nameof(VinylMonoLabel), nameof(VinylWarmthLabel),
-                                      nameof(VinylNoiseLabel), nameof(VinylWowLabel) })
+                                      nameof(VinylNoiseLabel), nameof(VinylWowLabel), nameof(PreGainDb), nameof(PreGainLabel) })
                 Changed(n);
         }
     }
@@ -289,6 +289,9 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public string VinylWarmthLabel => $"{s.loudness.VinylWarmthPct}%";
     public string VinylNoiseLabel => s.loudness.VinylNoisePct == 0 ? "off" : $"{s.loudness.VinylNoisePct}%";
     public string VinylWowLabel => s.loudness.VinylWowPct == 0 ? "off" : $"{s.loudness.VinylWowPct}%";
+    // pre-gain (headroom): the input turned down before everything; independent of the loudness tick-box
+    public double PreGainDb { get => s.loudness.PreGainDb; set { var v = Math.Clamp((int)Math.Round(value), -12, 0); if (v != s.loudness.PreGainDb) Loudness = s.loudness with { PreGainDb = v }; } }
+    public string PreGainLabel => s.loudness.PreGainDb == 0 ? "0 dB (off)" : $"{s.loudness.PreGainDb} dB";
 
     // the virtual cable's volume (dB, 0 = full), watched 5 times a second while Follow the volume is on
     private float cableVolDb;
@@ -312,8 +315,9 @@ public sealed class BridgeModel : INotifyPropertyChanged
     private void PushLoudness()
     {
         var l = s.loudness.EngineAt(cableVolDb);
+        var pre = (float)Math.Clamp(s.loudness.PreGainDb, -12, 0);
         var b = bridge;
-        queue.Post(() => Native.sb_bridge_set_loudness(b, ref l));
+        queue.Post(() => { Native.sb_bridge_set_loudness(b, ref l); Native.sb_bridge_set_pregain(b, pre); });
     }
 
     // ------------------------------------------------------------------ status

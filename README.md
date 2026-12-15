@@ -47,7 +47,7 @@ limited instead of lowering the volume) and *Extend beyond the standard's range*
 every output channel, whatever the path (upmix, 5.1 pass-through, 2.0), and is kept when you change
 the upmix mode. Switched off, the sound is bit-for-bit untouched. The maths is the same as the Windows
 APO in [iso226-loudness-eq](https://github.com/willpaulsmith-maker/iso226-loudness-eq), and so are its
-newer options (1.5.0 / Mac 1.4.0): what happens **above 12.5 kHz** (fade, hold or continue the slope),
+newer options (1.5.0 / Mac 1.4.0; **Pre-gain**, headroom before everything, 1.5.1 / Mac 1.4.1): what happens **above 12.5 kHz** (fade, hold or continue the slope),
 **Follow the volume** (Listening = the level at full volume on the device apps play into) and the
 **Vinyl feel** (vinyl tone, mono bass, warmth, surface noise, wow & flutter).
 
@@ -57,7 +57,7 @@ Everything applies while it plays.
 
 ## Install (Windows 10/11, 64-bit)
 
-1. Open **SurroundBridge-Setup-1.5.0-windows-x64.exe**. It isn't code-signed yet, so Windows
+1. Open **SurroundBridge-Setup-1.5.1-windows-x64.exe**. It isn't code-signed yet, so Windows
    SmartScreen may warn the first time: **More info** → **Run anyway**.
 2. Click **Install**. It installs for your account only (no administrator password), adds a Start menu
    shortcut, and starts. Surround Bridge lives in the **notification area** of the taskbar (the

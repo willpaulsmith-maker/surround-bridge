@@ -92,6 +92,8 @@ struct SBBridge {
     // ISO 226 loudness compensation on the finished output (worker only, except the settings)
     PCLoud *loud;
     PCLoudness loudness;                 // the settings (under `lock`)
+    _Atomic int pre_mdb;                 // pre-gain in milli-dB (-12000..0), sb_bridge_set_pregain
+    float pre_now;                       // worker: the linear pre-gain reached
     _Atomic int loud_gen;
     int loud_gen_seen;
     AVAudioFifo *fifo;
@@ -127,6 +129,7 @@ SBBridge *sb_bridge_create(void) {
     b->upmix = (PCUpmix){ .enabled = 1, .include_video = 1, .surround_db = -3, .center = 0.4f, .width = 0.55f,
                           .lfe_db = -6, .crossover_hz = 100, .lfe_move = 0, .bass_db = 0, .rear_delay_ms = 10,
                           .rear_highcut_hz = 7000 };
+    b->pre_now = 1.0f;
     b->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     return b;
@@ -155,6 +158,26 @@ void sb_bridge_set_loudness(SBBridge *b, const PCLoudness *l) {
     b->loudness = v;
     pc_mutex_unlock(&b->lock);
     atomic_fetch_add(&b->loud_gen, 1);
+}
+
+void sb_bridge_set_pregain(SBBridge *b, float db) {
+    if (!b) return;
+    if (!(db == db)) db = 0;
+    if (db < -12) db = -12;
+    if (db > 0) db = 0;
+    atomic_store(&b->pre_mdb, (int)lrintf(db * 1000.0f));
+}
+
+// The pre-gain on a chunk of interleaved input, ramped linearly from where it was.
+static void apply_pregain(SBBridge *b, float *x, int frames, int ch) {
+    float want = powf(10.0f, atomic_load(&b->pre_mdb) / 20000.0f), g0 = b->pre_now;
+    if (want == 1.0f && g0 == 1.0f) return;
+    float dg = (want - g0) / frames;
+    for (int i = 0; i < frames; i++) {
+        float g = g0 + dg * (i + 1);
+        for (int c = 0; c < ch; c++) x[(size_t)i * ch + c] *= g;
+    }
+    b->pre_now = want;
 }
 
 static PCUpmix upmix_settings(SBBridge *b) {
@@ -806,6 +829,7 @@ static void *worker_thread(void *arg) {
             b->settle_at = produced + 2 * 48000;
         }
         update_peaks(b, chunk, n);
+        apply_pregain(b, chunk, n, b->in_ch);
         const uint8_t *in[1] = { (const uint8_t *)chunk };
         int need = swr_get_out_samples(b->swr, n) + 256;
         if (need > cvt_max) {

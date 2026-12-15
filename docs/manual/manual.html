@@ -101,7 +101,7 @@
     <h1>Surround Bridge</h1>
     <div class="sub">Everything your PC plays, sent to your amp as real surround sound</div>
   </div>
-  <div class="meta">User manual · Windows 1.5.0 · December 2026<br>
+  <div class="meta">User manual · Windows 1.5.1 · December 2026<br>
     Also covers the Mac version (macOS 14 or later) where it differs.</div>
 
   <div class="contents">
@@ -181,7 +181,7 @@
   <div class="side wide-text">
     <div>
       <ol class="steps">
-        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.5.0-windows-x64.exe</span> from the
+        <li><b>Download</b> <span class="ui">SurroundBridge-Setup-1.5.1-windows-x64.exe</span> from the
           project's GitHub page (the <i>releases</i> branch, or the Releases list). It's one file of about
           70 MB with everything included.</li>
         <li><b>Open it.</b> It isn't code-signed yet, so Windows SmartScreen may warn the first time: click
@@ -363,6 +363,10 @@
       only the peaks that the boost would push past full scale (they are turned down smoothly to
       &minus;1&nbsp;dBFS, not clipped); untick it and the volume is lowered by the size of the largest boost instead, which can
       never clip.</li>
+    <li><b>Pre-gain</b> (Settings, 0 to &minus;12&nbsp;dB, default 0 = off; 1.5.1) turns the sound down
+      <b>before everything</b>: the upmix, loudness, Vinyl and the encoder. Their boosts then have room, and the
+      limiter rarely has to squeeze loud passages. Make up the level on your amplifier. It works whether or not
+      loudness is ticked. The meters' <b>In</b> side shows the level before it.</li>
     <li>Under the sliders in Settings, a <b>graph</b> shows what the filter does with your settings right now:
       how many dB it adds or takes away at each frequency. It redraws as you move a slider. While loudness is off
       the curve is dashed: a preview of what ticking the box would do.</li>

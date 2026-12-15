@@ -287,8 +287,12 @@ final class BridgeModel: ObservableObject {
 
     private func pushLoudness() {
         var l = loudness.engine(volumeDb: followedVolumeDb)
+        let pre = Float(min(0, max(-12, loudness.preGainDb)))
         let bridge = self.bridge
-        queue.async { sb_bridge_set_loudness(bridge, &l) }
+        queue.async {
+            sb_bridge_set_loudness(bridge, &l)
+            sb_bridge_set_pregain(bridge, pre)
+        }
     }
 
     private func pushUpmix() {

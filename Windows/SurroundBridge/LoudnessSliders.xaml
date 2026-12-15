@@ -17,6 +17,7 @@
             <RowDefinition x:Name="RefRow" Height="30" />
             <RowDefinition x:Name="StrengthRow" Height="30" />
             <RowDefinition x:Name="LimitRow" Height="30" />
+            <RowDefinition x:Name="PreRow" Height="30" />
             <RowDefinition x:Name="OptionsRow" Height="Auto" />
             <RowDefinition x:Name="CurveRow" Height="Auto" />
         </Grid.RowDefinitions>
@@ -53,7 +54,14 @@
                 AutomationProperties.Name="Maximum boost or cut" />
         <TextBlock x:Name="LimitValue" Grid.Row="4" Grid.Column="2" Text="{Binding LimitLabel}" Style="{StaticResource ValueText}" />
 
-        <StackPanel x:Name="Options" Grid.Row="5" Grid.ColumnSpan="3" Margin="0,6,0,0">
+        <TextBlock x:Name="PreTitle" Grid.Row="5" Text="Pre-gain" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+        <Slider x:Name="PreSlider" Grid.Row="5" Grid.Column="1" Minimum="-12" Maximum="0" TickFrequency="1" SmallChange="1" LargeChange="3"
+                Value="{Binding PreGainDb}"
+                ToolTip="Headroom: turns the sound down before everything (upmix, loudness, Vinyl, the encoder), so their boosts have room and the limiter rarely has to squeeze loud passages. Make up the level on the amplifier."
+                AutomationProperties.Name="Pre-gain" />
+        <TextBlock x:Name="PreValue" Grid.Row="5" Grid.Column="2" Text="{Binding PreGainLabel}" Style="{StaticResource ValueText}" />
+
+        <StackPanel x:Name="Options" Grid.Row="6" Grid.ColumnSpan="3" Margin="0,6,0,0">
             <CheckBox Content="Keep overall level (peaks are limited)" IsChecked="{Binding LoudKeepLevel}" IsEnabled="{Binding LoudEnabled}"
                       ToolTip="Ticked: the volume stays where it was and only peaks near full scale are limited. Unticked: the volume is lowered by the size of the largest boost, which can never clip." />
             <CheckBox Content="Extend beyond the standard's range (20-90 phon)" IsChecked="{Binding LoudExtrapolate}" IsEnabled="{Binding LoudEnabled}" Margin="0,6,0,0"
@@ -73,7 +81,7 @@
         </StackPanel>
 
         <!-- what the filter does with these settings, from the engine (LoudnessCurve.cs) -->
-        <local:LoudnessCurve x:Name="Curve" Grid.Row="6" Grid.ColumnSpan="3" Margin="0,12,0,0"
+        <local:LoudnessCurve x:Name="Curve" Grid.Row="7" Grid.ColumnSpan="3" Margin="0,12,0,0"
                              AutomationProperties.Name="Loudness filter frequency response" />
     </Grid>
 </UserControl>

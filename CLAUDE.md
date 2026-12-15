@@ -48,6 +48,12 @@ docs/PLAN.md the roadmap.
   threadpool timer 200 ms; relies on VB-Cable applying its endpoint volume: unverified); Mac
   `AudioSystem.outputVolumeDb` of the Surround Bridge device (the driver applies gVolume_Master_Value).
 
+- **Pre-gain (2026-12-15; Bridge Win 1.5.1 / Mac 1.4.1):** `sb_bridge_set_pregain(b, db)` (-12..0, live): the input chunk
+  is turned down in the worker right after `update_peaks` (so the In meters show the level before it) and before swr, ramped
+  linearly across the chunk (`apply_pregain`, `pre_mdb` atomic, `pre_now`). Apps keep it with the loudness settings
+  (`LoudnessSettings.PreGainDb` / `preGainDb`, not in PCLoudness) and push it with them. `sbridge --pregain DB`; regress
+  "pre-gain (headroom)". Same feature in the Android apps (hp_virt.c stage 0) and the Windows APO v28 (PreGainCutDb).
+
 ## Status (2026-11-23: Mac 1.2.0 adds multichannel PCM and treble boost, see "Pipeline decisions")
 - **1.0.0: menu-bar app + installer** (`Sources/SurroundBridge`, `scripts/make_installer.sh`). Built and
   inspected; the running path of the app (switch on → DD 5.1 to the TV) is **not yet tested in the

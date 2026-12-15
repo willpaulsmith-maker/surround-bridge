@@ -203,6 +203,8 @@ struct LoudnessSliders: View {
                 row("Reference level", int(\.refDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }.disabled(!on)
                 row("Strength", int(\.strengthPct), 0...100, step: 1) { "\(Int($0))%" }.disabled(!on)
                 row("Max boost / cut", int(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }.disabled(!on)
+                row("Pre-gain", int(\.preGainDb), -12...0, step: 1) { $0 == 0 ? "0 dB (off)" : "\(Int($0)) dB" }
+                    .help("Headroom: turns the sound down before everything (upmix, loudness, Vinyl, the encoder), so their boosts have room and the limiter rarely has to squeeze loud passages. Make up the level on the amplifier.")
                 Toggle("Keep overall level (peaks are limited)", isOn: flag(\.keepLevel)).disabled(!on)
                 Toggle("Extend beyond the standard's range (20-90 phon)", isOn: flag(\.extrapolate)).disabled(!on)
                 Toggle("Follow the volume (Listening = the level at full volume)", isOn: flag(\.followVolume)).disabled(!on)

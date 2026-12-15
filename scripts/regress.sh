@@ -384,6 +384,23 @@ print(('ok ' if abs(len(x) - 288000) <= 1536 and step < 0.05 else 'BAD ') + '%d 
     case "$r" in ok*) pass "loudness toggled live ${n}x: ${r#ok }";; *) fail "loudness toggled live: ${r#BAD }";; esac
 }
 
+echo "pre-gain (headroom): the input turned down before everything"
+run "$W/vt.flac" "$W/pg0.raw" $STARGS --pregain 0 && cmp -s "$W/vt0.raw" "$W/pg0.raw" \
+  && pass "pre-gain 0 dB: bit-identical to none" || fail "pre-gain 0 dB changed the output"
+run "$W/vt.flac" "$W/pg6.raw" $STARGS --pregain -6 && [ -n "${v0:-}" ] \
+  && within "pre-gain -6 dB, stereo PCM: 200 Hz, 1 kHz, 15 kHz" "$v0" "$("$PY" -I "$W/lev.py" "$W/pg6.raw" 2 0 $VF)" -6.05,-5.95 -6.05,-5.95 -6.05,-5.95
+run "$W/vt.flac" "$W/pgu0.raw" $SIXARGS && run "$W/vt.flac" "$W/pgu6.raw" $SIXARGS --pregain -6 \
+  && within "pre-gain -6 dB, upmixed to 5.1: front left 200 Hz, 1 kHz" "$("$PY" -I "$W/lev.py" "$W/pgu0.raw" 6 0 200 1000)" \
+       "$("$PY" -I "$W/lev.py" "$W/pgu6.raw" 6 0 200 1000)" -6.1,-5.9 -6.1,-5.9
+# a 40 Hz tone at -13 dBFS with a +15 dB loudness boost (keep level on): at 0 dB the limiter holds it down; with -6 and -12 dB
+# of pre-gain the boost has room, so those two differ by exactly 6 dB (the limiter idle)
+ff -f lavfi -i "aevalsrc=0.224*sin(2*PI*40*t):s=48000:d=6:c=stereo" -t 6 -c:a flac "$W/pl.flac"
+for g in 0 6 12; do run "$W/pl.flac" "$W/pl$g.raw" $STARGS --loudness listen=40,ref=83,keep=1 --pregain -$g; done
+[ -s "$W/pl12.raw" ] && {
+    p0=$("$PY" -I "$W/lev.py" "$W/pl0.raw" 2 0 40); p6=$("$PY" -I "$W/lev.py" "$W/pl6.raw" 2 0 40); p12=$("$PY" -I "$W/lev.py" "$W/pl12.raw" 2 0 40)
+    within "pre-gain on a boosted 40 Hz tone: -6 to -12 dB exactly -6 (limiter idle)" "$p6" "$p12" -6.05,-5.95
+    within "pre-gain on a boosted 40 Hz tone: 0 to -6 dB less than 6 (the limiter was working at 0)" "$p0" "$p6" -5.9,-0.5
+}
 echo "more than 2 input channels pass through (upmix on, so nothing is upmixed), speakers kept"
 # a file with one tone per channel: layout name, then channel=frequency pairs
 tones() { # name layout CH=f ...

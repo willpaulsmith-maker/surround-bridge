@@ -1,5 +1,14 @@
 # Changelog
 
+## [Windows 1.5.1 / Mac 1.4.1] — 2026-12-15
+
+### Added
+- **Pre-gain** (Settings ▸ Loudness, 0 to −12 dB, default 0 = off): turns the sound down before
+  everything the bridge does (the upmix, loudness, Vinyl feel and the Dolby Digital / DTS encoder), so
+  their boosts have headroom and the limiter rarely has to squeeze loud passages. Make up the level on
+  your amplifier. It works with loudness off too; the In meters show the level before it, and at 0 dB
+  the sound is bit-for-bit unchanged.
+
 ## [Windows 1.5.0 / Mac 1.4.0] — 2026-12-14
 
 ### Added

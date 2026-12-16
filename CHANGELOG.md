@@ -1,5 +1,11 @@
 # Changelog
 
+## [Windows 1.5.2 / Mac 1.4.2] — 2026-12-16
+
+### Changed
+- **Follow the volume** is clearer: while it's ticked, the Listening slider is called **Level at full
+  volume** ("Full volume" in the menu). It's where the loudness curve starts with the volume at 100%.
+
 ## [Windows 1.5.1 / Mac 1.4.1] — 2026-12-15
 
 ### Added

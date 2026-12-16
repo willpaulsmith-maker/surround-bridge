@@ -248,7 +248,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
             PushLoudness();
             foreach (var n in new[] { nameof(Loudness), nameof(LoudEnabled), nameof(ListenDb), nameof(RefDb), nameof(StrengthPct), nameof(LimitDb),
                                       nameof(LoudExtrapolate), nameof(LoudKeepLevel), nameof(ListenLabel), nameof(RefLabel), nameof(StrengthLabel), nameof(LimitLabel),
-                                      nameof(TrebleMode), nameof(LoudFollowVolume), nameof(Vinyl), nameof(VinylAmount), nameof(VinylMonoHz), nameof(VinylWarmth),
+                                      nameof(TrebleMode), nameof(LoudFollowVolume), nameof(ListenTitleText), nameof(ListenTitleShort), nameof(Vinyl), nameof(VinylAmount), nameof(VinylMonoHz), nameof(VinylWarmth),
                                       nameof(VinylNoise), nameof(VinylWow), nameof(VinylAmountLabel), nameof(VinylMonoLabel), nameof(VinylWarmthLabel),
                                       nameof(VinylNoiseLabel), nameof(VinylWowLabel), nameof(PreGainDb), nameof(PreGainLabel) })
                 Changed(n);
@@ -266,6 +266,9 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public string ListenLabel => s.loudness.FollowVolume
         ? $"{s.loudness.ListenDb} (now {Math.Max(0, (int)Math.Round(s.loudness.ListenDb + cableVolDb))})"
         : $"{s.loudness.ListenDb} dB SPL";
+    // while following the volume, the slider sets the level at full volume
+    public string ListenTitleText => s.loudness.FollowVolume ? "Level at full volume" : "Listening level";
+    public string ListenTitleShort => s.loudness.FollowVolume ? "Full volume" : "Listening";
     public string RefLabel => $"{s.loudness.RefDb} dB SPL";
     public string StrengthLabel => $"{s.loudness.StrengthPct}%";
     public string LimitLabel => $"{s.loudness.LimitDb} dB";

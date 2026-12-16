@@ -27,7 +27,8 @@ public partial class LoudnessSliders : UserControl
         var h = Compact ? new GridLength(0) : new GridLength(30);
         RefRow.Height = StrengthRow.Height = LimitRow.Height = PreRow.Height = h;
         OptionsRow.Height = CurveRow.Height = Compact ? new GridLength(0) : GridLength.Auto;
-        ListenTitle.Text = Compact ? "Listening" : "Listening level";
+        ListenTitle.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new System.Windows.Data.Binding(
+            Compact ? nameof(BridgeModel.ListenTitleShort) : nameof(BridgeModel.ListenTitleText)) { Mode = System.Windows.Data.BindingMode.OneWay });
         LabelCol.Width = new GridLength(Compact ? 88 : 140);
         ValueCol.Width = new GridLength(Compact ? 84 : 92);
     }

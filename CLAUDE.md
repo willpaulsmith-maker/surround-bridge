@@ -47,6 +47,7 @@ docs/PLAN.md the roadmap.
   Follow volume, Bridge: Windows `sb_win_endpoint_volume_db` (IAudioEndpointVolume of CABLE Input, `BridgeModel`
   threadpool timer 200 ms; relies on VB-Cable applying its endpoint volume: unverified); Mac
   `AudioSystem.outputVolumeDb` of the Surround Bridge device (the driver applies gVolume_Master_Value).
+  Since Win 1.5.2 / Mac 1.4.2 the Listening slider is titled "Level at full volume" while following (`ListenTitleText`).
 
 - **Pre-gain (2026-12-15; Bridge Win 1.5.1 / Mac 1.4.1):** `sb_bridge_set_pregain(b, db)` (-12..0, live): the input chunk
   is turned down in the worker right after `update_peaks` (so the In meters show the level before it) and before swr, ramped

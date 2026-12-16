@@ -194,10 +194,11 @@ struct LoudnessSliders: View {
 
     var body: some View {
         let on = model.loudness.enabled
+        let follow = model.loudness.followVolume   // the slider is then the level at full volume
         Group {
             Toggle("Loudness compensation (ISO 226)", isOn: flag(\.enabled))
                 .help("Puts back the bass and treble the ear loses at low volume (the Fletcher-Munson curves).")
-            row(compact ? "Listening" : "Listening level", int(\.listenDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }
+            row(compact ? (follow ? "Full volume" : "Listening") : (follow ? "Level at full volume" : "Listening level"), int(\.listenDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }
                 .disabled(!on)
             if !compact {
                 row("Reference level", int(\.refDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }.disabled(!on)
@@ -207,8 +208,8 @@ struct LoudnessSliders: View {
                     .help("Headroom: turns the sound down before everything (upmix, loudness, Vinyl, the encoder), so their boosts have room and the limiter rarely has to squeeze loud passages. Make up the level on the amplifier.")
                 Toggle("Keep overall level (peaks are limited)", isOn: flag(\.keepLevel)).disabled(!on)
                 Toggle("Extend beyond the standard's range (20-90 phon)", isOn: flag(\.extrapolate)).disabled(!on)
-                Toggle("Follow the volume (Listening = the level at full volume)", isOn: flag(\.followVolume)).disabled(!on)
-                    .help("Set Listening for full volume on the Surround Bridge device; turning that down then adds more loudness correction, like a hi-fi amplifier's loudness control. The amplifier's own volume can't be seen.")
+                Toggle("Follow the volume", isOn: flag(\.followVolume)).disabled(!on)
+                    .help("Set Level at full volume to how loud it is with the Surround Bridge device at 100%; turning that down then adds more loudness correction, like a hi-fi amplifier's loudness control. The amplifier's own volume can't be seen.")
                 if model.loudness.followVolume {
                     LabeledContent("Listening level now", value: "\(max(0, Int((Float(model.loudness.listenDb) + model.followedVolumeDb).rounded()))) dB SPL")
                 }

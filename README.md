@@ -8,7 +8,8 @@ The [user manual (PDF)](Surround-Bridge-User-Manual.pdf) covers installing and u
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[Windows/SurroundBridge-Setup-1.5.1-windows-x64.exe](Windows/SurroundBridge-Setup-1.5.1-windows-x64.exe)** (latest) | 1.5.1 | 73 MB | `e244e1d386ae3207a4c203fc54ea5d2cf562a0c4b3b7f5f85c4a1e347a99bf90` |
+| **[Windows/SurroundBridge-Setup-1.5.2-windows-x64.exe](Windows/SurroundBridge-Setup-1.5.2-windows-x64.exe)** (latest) | 1.5.2 | 73 MB | `314aeda6824cd48a233c63233a708329032fb7400d62376f2fbebb3f0694dcb6` |
+| [Windows/SurroundBridge-Setup-1.5.1-windows-x64.exe](Windows/SurroundBridge-Setup-1.5.1-windows-x64.exe) | 1.5.1 | 73 MB | `e244e1d386ae3207a4c203fc54ea5d2cf562a0c4b3b7f5f85c4a1e347a99bf90` |
 | [Windows/SurroundBridge-Setup-1.5.0-windows-x64.exe](Windows/SurroundBridge-Setup-1.5.0-windows-x64.exe) | 1.5.0 | 73 MB | `558bcdf87d594ebdcd9257ed54930c3d8b08f43a162eb05d2c5d755e966152bc` |
 | [Windows/SurroundBridge-Setup-1.4.1-windows-x64.exe](Windows/SurroundBridge-Setup-1.4.1-windows-x64.exe) | 1.4.1 | 73 MB | `9c0efea0a329bed9cdc7363578423d59327ec29301217149264a93b6c2218574` |
 | [Windows/SurroundBridge-Setup-1.4.0-windows-x64.exe](Windows/SurroundBridge-Setup-1.4.0-windows-x64.exe) | 1.4.0 | 73 MB | `04bcde53e52e80ca919663d1ba250aa4d976b78540769789f7766851788313c5` |

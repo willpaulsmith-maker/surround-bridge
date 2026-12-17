@@ -24,7 +24,8 @@ See the [README](https://github.com/willpaulsmith-maker/surround-bridge/blob/mai
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[macOS/SurroundBridge-1.4.2.pkg](macOS/SurroundBridge-1.4.2.pkg)** (latest) | 1.4.2 | 17 MB | `d85cfd27dc22f9c6ca8d7f49f6c2365d636e7fa6ce0f2e08d6e5f94adc9873a0` |
+| **[macOS/SurroundBridge-1.5.0.pkg](macOS/SurroundBridge-1.5.0.pkg)** (latest) | 1.5.0 | 17 MB | `7c1b3cf4569cd5364c9f3a793a4a6a00a53f8404e687014b6a3acaba09203a89` |
+| [macOS/SurroundBridge-1.4.2.pkg](macOS/SurroundBridge-1.4.2.pkg) | 1.4.2 | 17 MB | `d85cfd27dc22f9c6ca8d7f49f6c2365d636e7fa6ce0f2e08d6e5f94adc9873a0` |
 | [macOS/SurroundBridge-1.4.1.pkg](macOS/SurroundBridge-1.4.1.pkg) | 1.4.1 | 17 MB | `5ebd42c2449073b4ba68fbc33e197a4c4cb39c34575e44c24a736e5c1c787a48` |
 | [macOS/SurroundBridge-1.4.0.pkg](macOS/SurroundBridge-1.4.0.pkg) | 1.4.0 | 17 MB | `07a297a0f583076887413e231b7432140499c4fe09d3755c7148a134841b86dd` |
 | [macOS/SurroundBridge-1.3.1.pkg](macOS/SurroundBridge-1.3.1.pkg) | 1.3.1 | 17 MB | `dc865b362064e708b28daf66588c5984ce15455cd89dd43618d8dab9c30bf23d` |

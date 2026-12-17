@@ -82,7 +82,7 @@ struct UpmixSettingsView: View {
             } header: { Text("Stereo Upmix") }
             Section {
                 VocalSliders(compact: false)
-                note("Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. In 5.1 the voice is the centre channel, where films put the dialogue; in stereo it is what is in the middle of the mix, so a snare or a solo there comes up too. If loud passages sound squeezed, lower Pre-gain under Loudness.")
+                note("Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. It looks for the voice in the centre channel, where films put the dialogue, and in the middle between the front speakers, where most music has the singer, so a snare or a solo there comes up too. If loud passages sound squeezed, lower Pre-gain under Loudness.")
             } header: { Text("Vocals") }
             Section {
                 LoudnessSliders(compact: false)
@@ -109,7 +109,7 @@ struct VocalSliders: View {
         Group {
             Toggle("Vocal enhancement", isOn: Binding(get: { MainActor.assumeIsolated { model.loudness.vocal } },
                                                       set: { v in MainActor.assumeIsolated { model.loudness.vocal = v } }))
-                .help("Lifts voices and turns the rest down in the same range while someone speaks or sings. In 5.1 that is the centre channel, in stereo the middle of the mix.")
+                .help("Lifts voices and turns the rest down in the same range while someone speaks or sings.")
             HStack {
                 if compact { Text("Amount").font(.caption).frame(width: 78, alignment: .leading) }
                 Slider(value: amount, in: 0...100, step: 5) { if !compact { Text("Amount") } }

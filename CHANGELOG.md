@@ -1,5 +1,14 @@
 # Changelog
 
+## [Windows 1.6.1 / Mac 1.5.1] — 2026-12-17
+
+### Fixed
+- **Vocal enhancement did nothing on many 5.1 sources.** It only looked for a voice in the centre channel, but a lot of surround
+  music has the singer between the front left and right speakers. It now finds the voice in either.
+
+### Changed
+- **Vocal enhancement is stronger**: at 100%, voices up by as much as 12 dB (was 9) and the rest down by as much as 14 (was 8).
+
 ## [Windows 1.6.0 / Mac 1.5.0] — 2026-12-17
 
 ### Added

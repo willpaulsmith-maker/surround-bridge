@@ -49,11 +49,10 @@ docs/PLAN.md the roadmap.
   `AudioSystem.outputVolumeDb` of the Surround Bridge device (the driver applies gVolume_Master_Value).
   Since Win 1.5.2 / Mac 1.4.2 the Listening slider is titled "Level at full volume" while following (`ListenTitleText`).
 
-- **Vocal enhancement (2026-12-17; Bridge Win 1.6.0 / Mac 1.5.0):** `core/pc_vocal.c/.h` is the Player's file (1.9.1, identical in both
+- **Vocal enhancement (2026-12-17; Bridge Win 1.6.0 / Mac 1.5.0):** `core/pc_vocal.c/.h` is the Player's file (1.9.2, identical in both
   repos; the design is described at its top: lift the voice + duck the rest, steering, own limiter). `sb_bridge_set_vocal(b, %)`, live;
-  `apply_vocal` in the worker right after `apply_pregain`, on the interleaved input at the input's rate, before swr. Centre channel if the
-  input has one, else FL/FR's common part; a 5.1 cable carrying stereo (nothing above -90 dBFS outside FL/FR for 3 s, or from the
-  first sound) switches to FL/FR, at once back when another channel sounds, faded out and in. Apps keep it in `LoudnessSettings`
+  `apply_vocal` in the worker right after `apply_pregain`, on the interleaved input at the input's rate, before swr. Since 1.6.1 / Mac 1.5.1
+  pc_vocal itself decides between the centre and FL/FR's common part (so the 5.1-cable-with-stereo logic in bridge.c is gone). Apps keep it in `LoudnessSettings`
   (`Vocal`, `VocalAmountPct`; Mac `vocal`, keys `vocalEnabled`, `vocalAmountPct`), not in PCLoudness. UI: `FlyoutWindow.xaml` (one row),
   `SettingsWindow.xaml` Vocals; Mac `VocalSliders`. `sbridge --vocal PCT`; regress "Vocal enhancement". Not heard by ear yet.
 

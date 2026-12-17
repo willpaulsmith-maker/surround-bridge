@@ -30,8 +30,6 @@
 #define KI_PPM_PER_MS_S 0.8              // integral, ppm per ms of error per second
 #define MAX_I_PPM 300.0                  // integral term limit (anti-windup)
 
-#define VOC_SILENT 3.2e-5f   // vocal enhancement: a channel below this (-90 dBFS) is silent, as AUTO_SILENT
-
 struct SBBridge {
     SBConfig cfg;
     char *s_input, *s_file, *s_output, *s_dump;
@@ -100,9 +98,6 @@ struct SBBridge {
     // vocal enhancement on the input, after the pre-gain (worker only, except the amount)
     PCVocal *vocal;
     _Atomic int voc_amt;                 // 0..1000, sb_bridge_set_vocal
-    unsigned long long voc_mask;         // the layout it works on now (0: not decided yet)
-    int64_t voc_front;                   // frames of sound in FL/FR only, in a row
-    int voc_fade;                        // frames left of the fade to 0 before voc_mask changes
     _Atomic int loud_gen;
     int loud_gen_seen;
     AVAudioFifo *fifo;
@@ -196,37 +191,13 @@ void sb_bridge_set_vocal(SBBridge *b, float percent) {
     atomic_store(&b->voc_amt, (int)lrintf(percent * 10));
 }
 
-// Vocal enhancement on a chunk of interleaved input. The voice is the front centre, if the input has one. A 5.1 cable
-// carrying stereo has sound in FL/FR only, though: then it's what those two have in common. Told apart from the audio,
-// as auto_want does: sound in any other channel means multichannel at once, FL/FR alone for 3 s means stereo, and the
-// first sound decides. The effect fades out, changes over and fades in again.
+// Vocal enhancement on a chunk of interleaved input. pc_vocal finds the voice itself: the centre, or the middle of front
+// left and right, which also covers a 5.1 cable carrying stereo.
 static void apply_vocal(SBBridge *b, float *x, int frames) {
     if (!b->vocal) return;
-    const unsigned long long front = AV_CH_FRONT_LEFT | AV_CH_FRONT_RIGHT;
-    unsigned long long in = b->in_lay.order == AV_CHANNEL_ORDER_NATIVE ? b->in_lay.u.mask : b->in_ch == 2 ? front : 0, want = in;
-    int ch = b->in_ch, known = 1;
-    if (ch > 2 && (in & front) == front) {
-        int fr = 0, rest = 0;
-        for (int i = 0; i < frames; i++)
-            for (int c = 0; c < ch; c++) if (fabsf(x[(size_t)i * ch + c]) > VOC_SILENT) { if (c < 2) fr = 1; else rest = 1; }
-        if (rest) b->voc_front = 0;
-        else if (fr) b->voc_front += frames;
-        if (!rest && !fr) { known = b->voc_mask != 0; want = known ? b->voc_mask : in; }     // silence decides nothing
-        else if (!rest && (b->voc_mask != in || b->voc_front >= (int64_t)(3 * b->in_rate))) want = front;
-    }
-    double amount = atomic_load(&b->voc_amt) / 1000.0;
+    unsigned long long mask = b->in_lay.order == AV_CHANNEL_ORDER_NATIVE ? b->in_lay.u.mask : 0;
     void *d[1] = { x };
-    if (known && !b->voc_mask) b->voc_mask = want;
-    if (b->voc_mask && want != b->voc_mask) {
-        if (!b->voc_fade) b->voc_fade = (int)(0.3 * b->in_rate);     // the effect's own ramp takes 0.25 s at most
-        amount = 0;
-        b->voc_fade -= frames;
-        if (b->voc_fade <= 0) {
-            b->voc_fade = 0;
-            b->voc_mask = want;
-        }
-    } else b->voc_fade = 0;
-    pc_vocal_process(b->vocal, d, frames, ch, PC_VOCAL_FLT, b->voc_mask ? b->voc_mask : in, amount);
+    pc_vocal_process(b->vocal, d, frames, b->in_ch, PC_VOCAL_FLT, mask, atomic_load(&b->voc_amt) / 1000.0);
 }
 
 static PCUpmix upmix_settings(SBBridge *b) {
@@ -1088,9 +1059,6 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
     }
     b->loud = pc_loud_create(48000);
     b->vocal = pc_vocal_create((int)lrint(b->in_rate));
-    b->voc_mask = 0;
-    b->voc_front = 0;
-    b->voc_fade = 0;
     if (!b->loud) { snprintf(err, errlen, "Out of memory"); goto fail; }
     b->loud_gen_seen = atomic_load(&b->loud_gen);
     {

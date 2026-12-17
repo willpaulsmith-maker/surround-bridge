@@ -23,6 +23,7 @@ public static class Snapshot
         // cable carrying stereo with the upmix off (2 of 6 inputs in use, 2.0 out)
         // loudness on (scratch settings only: the manual sets SURROUND_BRIDGE_SETTINGS), so its controls show
         model.LoudEnabled = true;
+        model.Vocal = true;
         model.ListenDb = 50;
         float[] two = { -9, -11 }, six = { -12, -10, -14, -22, -24, -26 }, upOut = { -11, -12, -15, -24, -27, -28 };
         model.PreviewMeters(2, 0x3, 0x3, 6, 0x60F, two, upOut);
@@ -54,7 +55,7 @@ public static class Snapshot
             {
                 foreach (var sv in Find<ScrollViewer>(settings))
                     if (sv.IsVisible && sv.ScrollableHeight > 0)
-                        sv.ScrollToVerticalOffset(settings.VocalsHeader.TranslatePoint(new Point(0, 0), sv).Y + sv.VerticalOffset - 8);
+                        sv.ScrollToVerticalOffset(settings.VocalsHeader.TranslatePoint(new Point(0, 0), sv).Y + sv.VerticalOffset - 36);
                 settings.UpdateLayout();
                 settings.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 Save(settings, Path.Combine(dir, $"settings-vocals-{theme}.png"));

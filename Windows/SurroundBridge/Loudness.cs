@@ -26,6 +26,9 @@ public sealed record LoudnessSettings
     public int VinylWowPct { get; init; }             // 0..100
     // 2026-12-15: pre-gain (headroom), -12..0 dB, before everything (sb_bridge_set_pregain; not part of PCLoudness)
     public int PreGainDb { get; init; }
+    // 2026-12-17: vocal enhancement, after the pre-gain (sb_bridge_set_vocal; not part of PCLoudness either)
+    public bool Vocal { get; init; }
+    public int VocalAmountPct { get; init; } = 50;    // 0..100
 
     /// The engine's settings, with the followed volume (dB, 0 = full).
     internal Native.PCLoudness EngineAt(float volumeDb) => new()

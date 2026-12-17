@@ -38,6 +38,10 @@ as Dolby Digital (or DTS) 5.1. Switch it off and your previous output comes back
 **Upmix:** the same presets and sliders as Surround Player (Music, Movies & TV, Wide, Custom; surround
 level, centre focus, width, subwoofer; Advanced: crossover, bass routing, rear delay, rear high-cut).
 
+**Vocal enhancement** (1.6.0 / Mac 1.5.0): tick it and set the amount (0-100%) to bring voices forward: they are
+lifted, and the rest is turned down in the same range while someone speaks or sings. In 5.1 the voice is the centre
+channel; in stereo, also inside a 5.1 cable, it is the middle of the mix.
+
 **Loudness (ISO 226):** replaces the old bass and treble boost. Quiet sound loses bass, and treble to
 a lesser extent, to the ear (the equal-loudness curves, the modern Fletcher-Munson). Tick
 *Loudness compensation*, set **Listening** (10-120 dB SPL) to roughly how loud it is at your ears, and
@@ -57,7 +61,7 @@ Everything applies while it plays.
 
 ## Install (Windows 10/11, 64-bit)
 
-1. Open **SurroundBridge-Setup-1.5.2-windows-x64.exe**. It isn't code-signed yet, so Windows
+1. Open **SurroundBridge-Setup-1.6.0-windows-x64.exe**. It isn't code-signed yet, so Windows
    SmartScreen may warn the first time: **More info** → **Run anyway**.
 2. Click **Install**. It installs for your account only (no administrator password), adds a Start menu
    shortcut, and starts. Surround Bridge lives in the **notification area** of the taskbar (the

@@ -50,8 +50,14 @@ public static class Snapshot
                 foreach (var ex in Find<Expander>(settings)) ex.IsExpanded = true;
             }
             Save(settings, Path.Combine(dir, $"settings-{tabs[i]}-{theme}.png"));
-            if (i == 1)   // the loudness section, at the bottom of the Upmix tab
+            if (i == 1)   // the vocals section, then the rest at the bottom of the Upmix tab
             {
+                foreach (var sv in Find<ScrollViewer>(settings))
+                    if (sv.IsVisible && sv.ScrollableHeight > 0)
+                        sv.ScrollToVerticalOffset(settings.VocalsHeader.TranslatePoint(new Point(0, 0), sv).Y + sv.VerticalOffset - 8);
+                settings.UpdateLayout();
+                settings.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Save(settings, Path.Combine(dir, $"settings-vocals-{theme}.png"));
                 foreach (var sv in Find<ScrollViewer>(settings))
                     if (sv.IsVisible && sv.ScrollableHeight > 0) sv.ScrollToEnd();
                 settings.UpdateLayout();

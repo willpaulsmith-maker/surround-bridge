@@ -1,5 +1,13 @@
 # Changelog
 
+## [Windows 1.6.0 / Mac 1.5.0] — 2026-12-17
+
+### Added
+- **Vocal enhancement** (the Vocals row in the menu, and Settings ▸ Upmix ▸ Vocals; off by default) with an amount
+  slider, 0 to 100%. Voices are lifted, and the rest is turned down in the same range while someone speaks or sings,
+  so it's heard on loud music too. In 5.1 the voice is the centre channel, in stereo the middle of the mix; a 5.1
+  cable carrying stereo is recognised. It works live and adds no delay. Off or at 0%, the sound is untouched.
+
 ## [Windows 1.5.2 / Mac 1.4.2] — 2026-12-16
 
 ### Changed

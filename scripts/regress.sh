@@ -401,6 +401,53 @@ for g in 0 6 12; do run "$W/pl.flac" "$W/pl$g.raw" $STARGS --loudness listen=40,
     within "pre-gain on a boosted 40 Hz tone: -6 to -12 dB exactly -6 (limiter idle)" "$p6" "$p12" -6.05,-5.95
     within "pre-gain on a boosted 40 Hz tone: 0 to -6 dB less than 6 (the limiter was working at 0)" "$p0" "$p6" -5.9,-0.5
 }
+echo "Vocal enhancement"
+VO="60 1000 3000 12000"
+vl() { "$PY" -I "$W/lev.py" "$1" "$2" "$3" $VO; }
+VT="(sin(2*PI*60*t)+sin(2*PI*1000*t)+sin(2*PI*3000*t)+sin(2*PI*12000*t))"
+ff -f lavfi -i "aevalsrc=0.03*$VT:s=48000:d=6:c=mono" -af "pan=stereo|c0=c0|c1=c0" -t 6 -c:a flac "$W/ve_mid.flac"
+ff -f lavfi -i "aevalsrc=0.03*$VT:s=48000:d=6:c=mono" -af "pan=stereo|c0=c0|c1=0*c0" -t 6 -c:a flac "$W/ve_left.flac"
+ff -f lavfi -i "aevalsrc=0.03*$VT:s=48000:d=6:c=mono" -af "pan=5.1(side)|FL=c0|FR=c0|FC=c0|LFE=c0|SL=c0|SR=c0" -t 6 -c:a flac "$W/ve_51.flac"
+# a 5.1 cable with stereo in it: sound in front left / right only
+ff -f lavfi -i "aevalsrc=0.03*$VT:s=48000:d=6:c=mono" -af "pan=5.1(side)|FL=c0|FR=c0|FC=0*c0|LFE=0*c0|SL=0*c0|SR=0*c0" -t 6 -c:a flac "$W/ve_st51.flac"
+run "$W/ve_mid.flac" "$W/ve0.raw" $STARGS && run "$W/ve_mid.flac" "$W/veo.raw" $STARGS --vocal 0 && { cmp -s "$W/ve0.raw" "$W/veo.raw" && pass "vocal 0%: bit-identical" || fail "vocal 0% changed the sound"; }
+run "$W/ve_mid.flac" "$W/ve1.raw" $STARGS --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.2 5,8 7.5,10 0,2.5
+run "$W/ve_mid.flac" "$W/ve5.raw" $STARGS --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,0.6 2.5,4 3.7,5.1 0,1.3
+run "$W/ve_left.flac" "$W/vl0.raw" $STARGS && run "$W/ve_left.flac" "$W/vle.raw" $STARGS --vocal 100 \
+  && within "vocal 100%, all on the left: stays as it is" "$(vl "$W/vl0.raw" 2 0)" "$(vl "$W/vle.raw" 2 0)" -0.1,0.1 -0.1,0.1 -0.1,0.1 -0.1,0.1
+run "$W/ve_51.flac" "$W/v60.raw" $STARGS && run "$W/ve_51.flac" "$W/v61.raw" $STARGS --vocal 100 && {
+    within "vocal 100%, 5.1: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.2 5,8 7.5,10 -0.2,2.5
+    within "vocal 100%, 5.1: front left ducked under the voice" "$(vl "$W/v60.raw" 6 0)" "$(vl "$W/v61.raw" 6 0)" -0.6,0.3 -8.5,-4 -7,-3 -1.5,0.3
+}
+run "$W/ve_st51.flac" "$W/vf0.raw" $SIXARGS && run "$W/ve_st51.flac" "$W/vf1.raw" $SIXARGS --vocal 100 \
+  && within "vocal 100%, stereo in a 5.1 cable, upmixed: the middle is lifted (centre)" "$(vl "$W/vf0.raw" 6 2)" "$(vl "$W/vf1.raw" 6 2)" -0.3,1.2 5,8 7.5,10 -0.3,2.5
+run "$W/ve_mid.flac" "$W/vu0.raw" $SIXARGS && run "$W/ve_mid.flac" "$W/vu1.raw" $SIXARGS --vocal 100 \
+  && within "vocal 100%, stereo upmixed to 5.1: centre" "$(vl "$W/vu0.raw" 6 2)" "$(vl "$W/vu1.raw" 6 2)" -0.3,1.2 5,8 7.5,10 -0.3,2.5
+# 5.1 film sound, then 5 s of stereo in the same cable, then 5.1 again: both kinds lifted, and no jump where it changes over
+ff -i "$W/ve_51.flac" -i "$W/ve_st51.flac" -filter_complex "[0:a]asplit[a][c];[a][1:a][c]concat=n=3:v=0:a=1" -c:a flac "$W/ve_sw.flac"
+run "$W/ve_sw.flac" "$W/sw0.raw" $SIXARGS --vocal 0 && run "$W/ve_sw.flac" "$W/sw1.raw" $SIXARGS --vocal 100 && {
+    r=$("$PY" -I -c '
+import sys, math
+from array import array
+def rd(f):
+    a = array("f"); a.frombytes(open(f, "rb").read()); return a
+A, B = rd(sys.argv[1]), rd(sys.argv[2]); n = 48000
+def seg(a, c, t0, t1): return a[c::6][int(t0 * n):int(t1 * n)]
+def lev(x, f):
+    w = 2 * math.pi * f / n
+    return 10 * math.log10((sum(v * math.cos(w * i) for i, v in enumerate(x)) ** 2 + sum(v * math.sin(w * i) for i, v in enumerate(x)) ** 2) / len(x) ** 2 + 1e-30)
+d = [lev(seg(B, c, t, t + 1), 3000) - lev(seg(A, c, t, t + 1), 3000) for c, t in ((2, 4), (2, 10.5), (2, 16))]
+# how much the 3 kHz tone is lifted, in 10 ms steps across the change-over: it may only move slowly
+e = []
+for k in range(500):
+    p = (2, 7 + k * 0.01, 7.01 + k * 0.01); a = lev(seg(A, *p), 3000); e.append(lev(seg(B, *p), 3000) - a if a > -60 else (e[-1] if e else 0))
+j = max(abs(a - b) for a, b in zip(e, e[1:]))
+ok = all(7.5 < v < 10 for v in d) and j < 1.5
+print(("ok " if ok else "BAD ") + "%+.1f, %+.1f, %+.1f dB, biggest step %.2f dB per 10 ms" % (*d, j))' "$W/sw0.raw" "$W/sw1.raw")
+    case "$r" in ok*) pass "vocal, 5.1 then stereo then 5.1 in one cable: ${r#ok }";; *) fail "vocal, 5.1 then stereo then 5.1: ${r#BAD }";; esac
+}
+run "$W/ve_mid.flac" "$W/ved.spdif" --vocal 100 && run "$W/ve_mid.flac" "$W/vedt.spdif" --dts --vocal 100 && pass "vocal with Dolby Digital and DTS runs"
+
 echo "more than 2 input channels pass through (upmix on, so nothing is upmixed), speakers kept"
 # a file with one tone per channel: layout name, then channel=frequency pairs
 tones() { # name layout CH=f ...

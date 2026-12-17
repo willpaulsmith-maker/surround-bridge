@@ -143,7 +143,7 @@ int main(int argc, char **argv) {
                    .crossover_hz = 100, .lfe_move = 0, .bass_db = 0, .rear_delay_ms = 10, .rear_highcut_hz = 7000 };
     const char *in_want = NULL, *out_want = NULL;   // NULL: OWN_INPUT if present, else DEFAULT_INPUT
     double seconds = 0;
-    float pregain = 0;
+    float pregain = 0, vocal = 0;
     int loud_toggle_ms = 0;
     PCLoudness loud = { .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                         .extrapolate = 1, .keep_level = 1 };
@@ -160,6 +160,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
         else if (!strcmp(argv[i], "--loudness") && i + 1 < argc) parse_loudness(argv[++i], &loud);
         else if (!strcmp(argv[i], "--pregain") && i + 1 < argc) pregain = (float)atof(argv[++i]);   // dB, -12..0
+        else if (!strcmp(argv[i], "--vocal") && i + 1 < argc) vocal = (float)atof(argv[++i]);   // percent, 0..100
         else if (file && !strcmp(argv[i], "--loud-toggle-ms") && i + 1 < argc) loud_toggle_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--realtime")) cfg.input_realtime = 1;
         else if (!strcmp(argv[i], "--input-file") && i + 1 < argc) { cfg.input_file = argv[++i]; cfg.input_realtime = 1; }
@@ -198,6 +199,7 @@ int main(int argc, char **argv) {
     sb_bridge_set_upmix(b, &up);
     sb_bridge_set_loudness(b, &loud);
     sb_bridge_set_pregain(b, pregain);
+    sb_bridge_set_vocal(b, vocal);
     char err[512] = "";
 #ifdef _WIN32
     timeBeginPeriod(1);   // pc_sleep_us granularity (the worker polls the input ring every 1 ms)

@@ -99,6 +99,9 @@ PC_API void sb_bridge_set_loudness(SBBridge *b, const PCLoudness *l);
 // their boosts have room and the limiter rarely has to act. Live, any time; ramped over a chunk. The input meters
 // show the level before it.
 PC_API void sb_bridge_set_pregain(SBBridge *b, float db);
+// Vocal enhancement, 0..100 %: voices lifted and the rest turned down under them, right after the pre-gain (pc_vocal.c).
+// Works on the front centre, else on what front left and right have in common. Live, ramped; 0 = untouched.
+PC_API void sb_bridge_set_vocal(SBBridge *b, float percent);
 // The loudness filter's response in dB (preamp included) at `n` log-spaced frequencies from 20 Hz to
 // 20 kHz, as it would run at `rate` (0 = 48 kHz) with these settings: for the curve in Settings.
 // Off, or listen = ref: all 0. Returns n (0 on bad arguments). (pc_loudness.c)

@@ -29,6 +29,10 @@ Player's file; `bridge.c` zeroes `PCUpmix.bass_db/treble_db`. `bridge.h` gains `
 `sb_bridge_set_loudness`. The Windows APO that shares the maths:
 github.com/willpaulsmith-maker/iso226-loudness-eq.
 
+## Vocal enhancement (2026-12-17)
+
+`core/pc_vocal.c/.h` = Surround Player's `Sources/PlayerCore/pc_vocal.c/.h` (1.9.1), unchanged.
+
 ## Fixes made here first (to carry over)
 
 - **2026-11-20, DTS + upmix:** FFmpeg's DTS encoder has no 5.1 with back surrounds, so the upmix

@@ -6,6 +6,7 @@
 #include "pc_capture.h"
 #include "pc_encode.h"
 #include "pc_loudness.h"
+#include "pc_vocal.h"
 #include "pc_output.h"
 #include "pc_platform.h"
 #include "pc_upmix.h"
@@ -28,6 +29,8 @@
 #define KP_PPM_PER_MS 40.0               // drift control: proportional, ppm per ms of buffer error
 #define KI_PPM_PER_MS_S 0.8              // integral, ppm per ms of error per second
 #define MAX_I_PPM 300.0                  // integral term limit (anti-windup)
+
+#define VOC_SILENT 3.2e-5f   // vocal enhancement: a channel below this (-90 dBFS) is silent, as AUTO_SILENT
 
 struct SBBridge {
     SBConfig cfg;
@@ -94,6 +97,12 @@ struct SBBridge {
     PCLoudness loudness;                 // the settings (under `lock`)
     _Atomic int pre_mdb;                 // pre-gain in milli-dB (-12000..0), sb_bridge_set_pregain
     float pre_now;                       // worker: the linear pre-gain reached
+    // vocal enhancement on the input, after the pre-gain (worker only, except the amount)
+    PCVocal *vocal;
+    _Atomic int voc_amt;                 // 0..1000, sb_bridge_set_vocal
+    unsigned long long voc_mask;         // the layout it works on now (0: not decided yet)
+    int64_t voc_front;                   // frames of sound in FL/FR only, in a row
+    int voc_fade;                        // frames left of the fade to 0 before voc_mask changes
     _Atomic int loud_gen;
     int loud_gen_seen;
     AVAudioFifo *fifo;
@@ -178,6 +187,46 @@ static void apply_pregain(SBBridge *b, float *x, int frames, int ch) {
         for (int c = 0; c < ch; c++) x[(size_t)i * ch + c] *= g;
     }
     b->pre_now = want;
+}
+
+void sb_bridge_set_vocal(SBBridge *b, float percent) {
+    if (!b) return;
+    if (!(percent > 0)) percent = 0;
+    if (percent > 100) percent = 100;
+    atomic_store(&b->voc_amt, (int)lrintf(percent * 10));
+}
+
+// Vocal enhancement on a chunk of interleaved input. The voice is the front centre, if the input has one. A 5.1 cable
+// carrying stereo has sound in FL/FR only, though: then it's what those two have in common. Told apart from the audio,
+// as auto_want does: sound in any other channel means multichannel at once, FL/FR alone for 3 s means stereo, and the
+// first sound decides. The effect fades out, changes over and fades in again.
+static void apply_vocal(SBBridge *b, float *x, int frames) {
+    if (!b->vocal) return;
+    const unsigned long long front = AV_CH_FRONT_LEFT | AV_CH_FRONT_RIGHT;
+    unsigned long long in = b->in_lay.order == AV_CHANNEL_ORDER_NATIVE ? b->in_lay.u.mask : b->in_ch == 2 ? front : 0, want = in;
+    int ch = b->in_ch, known = 1;
+    if (ch > 2 && (in & front) == front) {
+        int fr = 0, rest = 0;
+        for (int i = 0; i < frames; i++)
+            for (int c = 0; c < ch; c++) if (fabsf(x[(size_t)i * ch + c]) > VOC_SILENT) { if (c < 2) fr = 1; else rest = 1; }
+        if (rest) b->voc_front = 0;
+        else if (fr) b->voc_front += frames;
+        if (!rest && !fr) { known = b->voc_mask != 0; want = known ? b->voc_mask : in; }     // silence decides nothing
+        else if (!rest && (b->voc_mask != in || b->voc_front >= (int64_t)(3 * b->in_rate))) want = front;
+    }
+    double amount = atomic_load(&b->voc_amt) / 1000.0;
+    void *d[1] = { x };
+    if (known && !b->voc_mask) b->voc_mask = want;
+    if (b->voc_mask && want != b->voc_mask) {
+        if (!b->voc_fade) b->voc_fade = (int)(0.3 * b->in_rate);     // the effect's own ramp takes 0.25 s at most
+        amount = 0;
+        b->voc_fade -= frames;
+        if (b->voc_fade <= 0) {
+            b->voc_fade = 0;
+            b->voc_mask = want;
+        }
+    } else b->voc_fade = 0;
+    pc_vocal_process(b->vocal, d, frames, ch, PC_VOCAL_FLT, b->voc_mask ? b->voc_mask : in, amount);
 }
 
 static PCUpmix upmix_settings(SBBridge *b) {
@@ -830,6 +879,7 @@ static void *worker_thread(void *arg) {
         }
         update_peaks(b, chunk, n);
         apply_pregain(b, chunk, n, b->in_ch);
+        apply_vocal(b, chunk, n);
         const uint8_t *in[1] = { (const uint8_t *)chunk };
         int need = swr_get_out_samples(b->swr, n) + 256;
         if (need > cvt_max) {
@@ -1037,6 +1087,10 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
         b->um_gen = atomic_load(&b->upmix_gen);
     }
     b->loud = pc_loud_create(48000);
+    b->vocal = pc_vocal_create((int)lrint(b->in_rate));
+    b->voc_mask = 0;
+    b->voc_front = 0;
+    b->voc_fade = 0;
     if (!b->loud) { snprintf(err, errlen, "Out of memory"); goto fail; }
     b->loud_gen_seen = atomic_load(&b->loud_gen);
     {
@@ -1115,6 +1169,7 @@ void sb_bridge_stop(SBBridge *b) {
     if (b->st2) { av_freep(&b->st2[0]); av_freep(&b->st2); }
     pc_upmix_free(&b->um);
     pc_loud_free(&b->loud);
+    pc_vocal_free(&b->vocal);
     swr_free(&b->swr);
     swr_free(&b->remix);
     if (b->fifo) { av_audio_fifo_free(b->fifo); b->fifo = NULL; }

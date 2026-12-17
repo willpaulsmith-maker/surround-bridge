@@ -157,6 +157,7 @@ struct UpmixQuickControls: View {
                 UpmixSliders(compact: true)
             }
             LoudnessSliders(compact: true)
+            VocalSliders(compact: true)
         }
     }
 }

@@ -97,6 +97,19 @@
             <TextBlock Text="{Binding UpmixBlurb}" Style="{StaticResource CaptionText}" Margin="0,8,0,4" />
             <local:UpmixSliders Compact="True" Visibility="{Binding UpmixEnabled, Converter={StaticResource Vis}}" Margin="0,2,0,0" />
             <local:LoudnessSliders Compact="True" Margin="0,8,0,0" />
+            <!-- vocal enhancement: one row, the menu is tall enough already -->
+            <Grid Height="30">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="84" />
+                </Grid.ColumnDefinitions>
+                <CheckBox VerticalAlignment="Center" IsChecked="{Binding Vocal}" Content="Vocals" AutomationProperties.Name="Vocal enhancement"
+                          ToolTip="Vocal enhancement: lifts voices and turns the rest down in the same range while someone speaks or sings." />
+                <Slider Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                        Value="{Binding VocalAmount}" IsEnabled="{Binding Vocal}" ToolTip="How much: 0% does nothing." AutomationProperties.Name="Vocal enhancement amount" />
+                <TextBlock Grid.Column="2" Text="{Binding VocalAmountLabel}" Style="{StaticResource ValueText}" />
+            </Grid>
 
             <Border Style="{StaticResource Rule}" Margin="0,10,0,6" />
 

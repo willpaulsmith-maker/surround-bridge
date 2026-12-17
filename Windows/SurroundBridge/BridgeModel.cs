@@ -250,7 +250,8 @@ public sealed class BridgeModel : INotifyPropertyChanged
                                       nameof(LoudExtrapolate), nameof(LoudKeepLevel), nameof(ListenLabel), nameof(RefLabel), nameof(StrengthLabel), nameof(LimitLabel),
                                       nameof(TrebleMode), nameof(LoudFollowVolume), nameof(ListenTitleText), nameof(ListenTitleShort), nameof(Vinyl), nameof(VinylAmount), nameof(VinylMonoHz), nameof(VinylWarmth),
                                       nameof(VinylNoise), nameof(VinylWow), nameof(VinylAmountLabel), nameof(VinylMonoLabel), nameof(VinylWarmthLabel),
-                                      nameof(VinylNoiseLabel), nameof(VinylWowLabel), nameof(PreGainDb), nameof(PreGainLabel) })
+                                      nameof(VinylNoiseLabel), nameof(VinylWowLabel), nameof(PreGainDb), nameof(PreGainLabel),
+                                      nameof(Vocal), nameof(VocalAmount), nameof(VocalAmountLabel) })
                 Changed(n);
         }
     }
@@ -295,6 +296,10 @@ public sealed class BridgeModel : INotifyPropertyChanged
     // pre-gain (headroom): the input turned down before everything; independent of the loudness tick-box
     public double PreGainDb { get => s.loudness.PreGainDb; set { var v = Math.Clamp((int)Math.Round(value), -12, 0); if (v != s.loudness.PreGainDb) Loudness = s.loudness with { PreGainDb = v }; } }
     public string PreGainLabel => s.loudness.PreGainDb == 0 ? "0 dB (off)" : $"{s.loudness.PreGainDb} dB";
+    // vocal enhancement: after the pre-gain, before the upmix; independent of the loudness tick-box
+    public bool Vocal { get => s.loudness.Vocal; set { if (value != s.loudness.Vocal) Loudness = s.loudness with { Vocal = value }; } }
+    public double VocalAmount { get => s.loudness.VocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); if (v != s.loudness.VocalAmountPct) Loudness = s.loudness with { VocalAmountPct = v }; } }
+    public string VocalAmountLabel => s.loudness.VocalAmountPct == 0 ? "off" : $"{s.loudness.VocalAmountPct}%";
 
     // the virtual cable's volume (dB, 0 = full), watched 5 times a second while Follow the volume is on
     private float cableVolDb;
@@ -319,8 +324,9 @@ public sealed class BridgeModel : INotifyPropertyChanged
     {
         var l = s.loudness.EngineAt(cableVolDb);
         var pre = (float)Math.Clamp(s.loudness.PreGainDb, -12, 0);
+        float vocal = s.loudness.Vocal ? Math.Clamp(s.loudness.VocalAmountPct, 0, 100) : 0;
         var b = bridge;
-        queue.Post(() => { Native.sb_bridge_set_loudness(b, ref l); Native.sb_bridge_set_pregain(b, pre); });
+        queue.Post(() => { Native.sb_bridge_set_loudness(b, ref l); Native.sb_bridge_set_pregain(b, pre); Native.sb_bridge_set_vocal(b, vocal); });
     }
 
     // ------------------------------------------------------------------ status

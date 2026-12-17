@@ -81,6 +81,10 @@ struct UpmixSettingsView: View {
                 note("Changes apply while it plays. Sound that's already 5.1 (from apps that output it) isn't upmixed.")
             } header: { Text("Stereo Upmix") }
             Section {
+                VocalSliders(compact: false)
+                note("Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. In 5.1 the voice is the centre channel, where films put the dialogue; in stereo it is what is in the middle of the mix, so a snare or a solo there comes up too. If loud passages sound squeezed, lower Pre-gain under Loudness.")
+            } header: { Text("Vocals") }
+            Section {
                 LoudnessSliders(compact: false)
                 note("Quiet sound loses bass first, and treble too, to the ear (the ISO 226 equal-loudness curves, the modern Fletcher-Munson). Set Listening to roughly how loud it is at your ears (a phone sound meter helps) and the filter adds back what the ear is missing compared with the Reference level, where the music sounds right. It works on everything: upmixed stereo, plain stereo with the upmix off and 5.1 from apps that output it, on every channel, before the sound goes to any output. It stays as you set it when you change the upmix mode.")
             } header: { Text("Loudness") }
@@ -90,6 +94,32 @@ struct UpmixSettingsView: View {
             } header: { Text("Vinyl feel") }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Vocal enhancement (2026-12-17): a switch and how much; part of LoudnessSettings.
+struct VocalSliders: View {
+    @EnvironmentObject var model: BridgeModel
+    let compact: Bool
+
+    var body: some View {
+        let model = self.model
+        let amount = Binding(get: { MainActor.assumeIsolated { Double(model.loudness.vocalAmountPct) } },
+                             set: { v in MainActor.assumeIsolated { model.loudness.vocalAmountPct = Int(v.rounded()) } })
+        Group {
+            Toggle("Vocal enhancement", isOn: Binding(get: { MainActor.assumeIsolated { model.loudness.vocal } },
+                                                      set: { v in MainActor.assumeIsolated { model.loudness.vocal = v } }))
+                .help("Lifts voices and turns the rest down in the same range while someone speaks or sings. In 5.1 that is the centre channel, in stereo the middle of the mix.")
+            HStack {
+                if compact { Text("Amount").font(.caption).frame(width: 78, alignment: .leading) }
+                Slider(value: amount, in: 0...100, step: 5) { if !compact { Text("Amount") } }
+                    .controlSize(compact ? .small : .regular)
+                Text(model.loudness.vocalAmountPct == 0 ? "off" : "\(model.loudness.vocalAmountPct)%")
+                    .font(compact ? .caption : .body).monospacedDigit()
+                    .frame(width: compact ? 84 : 96, alignment: .trailing)
+            }
+            .disabled(!model.loudness.vocal)
+        }
     }
 }
 

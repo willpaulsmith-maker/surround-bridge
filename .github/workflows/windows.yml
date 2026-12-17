@@ -67,6 +67,7 @@ jobs:
           $dll = Get-ChildItem .build\win-release -Filter "*core.dll" | Select-Object -First 1
           $ex = dumpbin /exports $dll.FullName | Out-String
           if ($ex -notmatch 'pc_loudness_curve') { Write-Error "pc_loudness_curve is not exported from $($dll.Name)"; exit 1 }
+          foreach ($f in 'sb_bridge_set_pregain', 'sb_bridge_set_vocal') { if ($ex -notmatch $f) { Write-Error "$f is not exported"; exit 1 } }
           "ok: pc_loudness_curve is exported from $($dll.Name)"
 
       - uses: actions/upload-artifact@v4

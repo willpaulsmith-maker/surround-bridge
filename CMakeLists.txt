@@ -49,6 +49,7 @@ set(CORE_SRCS
     "${CORE}/bridge.c"
     "${CORE}/pc_encode.c"
     "${CORE}/pc_loudness.c"
+    "${CORE}/pc_vocal.c"
     "${CORE}/pc_output.c"
     "${CORE}/pc_upmix.c"
     "${CORE}/platform/windows/audio_wasapi.c"

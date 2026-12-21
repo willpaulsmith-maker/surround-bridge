@@ -1,5 +1,18 @@
 # Changelog
 
+## [Windows 1.6.2 / Mac 1.5.2] — 2026-12-21
+
+Vocal enhancement now matches Surround Player 1.10.6.
+
+### Changed
+- **Up to 200%.** The amount slider goes to 200%, which is twice as strong as 100% (about +18 dB on the voice).
+- **Less bright.** The lift is spread over a wider and lower range (around 800 Hz and 2.3 kHz instead of 1.1 and 3 kHz),
+  so voices come forward with more body and less edge. At 100% the voice is lifted about 9 dB at 1 kHz and 7.5 dB at 3 kHz.
+
+### Added
+- **"Turn other sounds down while someone speaks or sings"** (Settings ▸ Upmix ▸ Vocals, on by default). Untick it to
+  only lift the voice and leave the music and effects around it as they are.
+
 ## [Windows 1.6.1 / Mac 1.5.1] — 2026-12-17
 
 ### Fixed

@@ -28,7 +28,8 @@ public sealed record LoudnessSettings
     public int PreGainDb { get; init; }
     // 2026-12-17: vocal enhancement, after the pre-gain (sb_bridge_set_vocal; not part of PCLoudness either)
     public bool Vocal { get; init; }
-    public int VocalAmountPct { get; init; } = 50;    // 0..100
+    public int VocalAmountPct { get; init; } = 50;    // 0..200 (100 = the strength before Win 1.6.2 / Mac 1.5.2)
+    public bool VocalDuck { get; init; } = true;      // also turn the rest down under the voice
 
     /// The engine's settings, with the followed volume (dB, 0 = full).
     internal Native.PCLoudness EngineAt(float volumeDb) => new()

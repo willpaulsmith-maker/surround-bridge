@@ -112,6 +112,7 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_loudness(IntPtr b, ref PCLoudness l);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_pregain(IntPtr b, float db);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_vocal(IntPtr b, float percent);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_vocal_duck(IntPtr b, int on);
     /// The loudness filter's response for these settings (core/pc_loudness.h), for the curve in Settings.
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);

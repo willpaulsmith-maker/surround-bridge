@@ -112,13 +112,20 @@ struct VocalSliders: View {
                 .help("Lifts voices and turns the rest down in the same range while someone speaks or sings.")
             HStack {
                 if compact { Text("Amount").font(.caption).frame(width: 78, alignment: .leading) }
-                Slider(value: amount, in: 0...100, step: 5) { if !compact { Text("Amount") } }
+                Slider(value: amount, in: 0...200, step: 5) { if !compact { Text("Amount") } }
                     .controlSize(compact ? .small : .regular)
                 Text(model.loudness.vocalAmountPct == 0 ? "off" : "\(model.loudness.vocalAmountPct)%")
                     .font(compact ? .caption : .body).monospacedDigit()
                     .frame(width: compact ? 84 : 96, alignment: .trailing)
             }
             .disabled(!model.loudness.vocal)
+            if !compact {
+                Toggle("Turn other sounds down while someone speaks or sings",
+                       isOn: Binding(get: { MainActor.assumeIsolated { model.loudness.vocalDuck } },
+                                     set: { v in MainActor.assumeIsolated { model.loudness.vocalDuck = v } }))
+                    .help("Off: voices are only lifted, and the music and effects around them stay as they are.")
+                    .disabled(!model.loudness.vocal)
+            }
         }
     }
 }

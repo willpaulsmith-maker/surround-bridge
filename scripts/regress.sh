@@ -413,18 +413,18 @@ ff -f lavfi -i "aevalsrc=$VB|$VB|0.03*$VT|0.03*sin(2*PI*60*t)|$VB|$VB:s=48000:d=
 # a 5.1 cable with stereo in it: sound in front left / right only
 ff -f lavfi -i "aevalsrc=0.03*$VT:s=48000:d=6:c=mono" -af "pan=5.1(side)|FL=c0|FR=c0|FC=0*c0|LFE=0*c0|SL=0*c0|SR=0*c0" -t 6 -c:a flac "$W/ve_st51.flac"
 run "$W/ve_mid.flac" "$W/ve0.raw" $STARGS && run "$W/ve_mid.flac" "$W/veo.raw" $STARGS --vocal 0 && { cmp -s "$W/ve0.raw" "$W/veo.raw" && pass "vocal 0%: bit-identical" || fail "vocal 0% changed the sound"; }
-run "$W/ve_mid.flac" "$W/ve1.raw" $STARGS --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.5 8,11 10,13 0,3
-run "$W/ve_mid.flac" "$W/ve5.raw" $STARGS --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,0.8 4,5.6 5,6.6 0,1.7
+run "$W/ve_mid.flac" "$W/ve1.raw" $STARGS --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.5 7.5,10 6.5,9 0,3
+run "$W/ve_mid.flac" "$W/ve5.raw" $STARGS --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,0.8 3.6,5 3,4.6 0,1.7
 run "$W/ve_left.flac" "$W/vl0.raw" $STARGS && run "$W/ve_left.flac" "$W/vle.raw" $STARGS --vocal 100 \
   && within "vocal 100%, all on the left: stays as it is" "$(vl "$W/vl0.raw" 2 0)" "$(vl "$W/vle.raw" 2 0)" -0.1,0.1 -0.1,0.1 -0.1,0.1 -0.1,0.1
 run "$W/ve_51.flac" "$W/v60.raw" $STARGS && run "$W/ve_51.flac" "$W/v61.raw" $STARGS --vocal 100 && {
-    within "vocal 100%, 5.1: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.5 8,11 10,13 -0.2,3
+    within "vocal 100%, 5.1: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.5 7.5,10 6.5,9 -0.2,3
     within "vocal 100%, 5.1: front left ducked under the voice" "$("$PY" -I "$W/lev.py" "$W/v60.raw" 6 0 1300 2200)" "$("$PY" -I "$W/lev.py" "$W/v61.raw" 6 0 1300 2200)" -14.5,-9 -14.5,-9
 }
 run "$W/ve_st51.flac" "$W/vf0.raw" $SIXARGS && run "$W/ve_st51.flac" "$W/vf1.raw" $SIXARGS --vocal 100 \
-  && within "vocal 100%, stereo in a 5.1 cable, upmixed: the middle is lifted (centre)" "$(vl "$W/vf0.raw" 6 2)" "$(vl "$W/vf1.raw" 6 2)" -0.3,1.5 8,11 10,13 -0.3,3
+  && within "vocal 100%, stereo in a 5.1 cable, upmixed: the middle is lifted (centre)" "$(vl "$W/vf0.raw" 6 2)" "$(vl "$W/vf1.raw" 6 2)" -0.3,1.5 7.5,10 6.5,9 -0.3,3
 run "$W/ve_mid.flac" "$W/vu0.raw" $SIXARGS && run "$W/ve_mid.flac" "$W/vu1.raw" $SIXARGS --vocal 100 \
-  && within "vocal 100%, stereo upmixed to 5.1: centre" "$(vl "$W/vu0.raw" 6 2)" "$(vl "$W/vu1.raw" 6 2)" -0.3,1.5 8,11 10,13 -0.3,3
+  && within "vocal 100%, stereo upmixed to 5.1: centre" "$(vl "$W/vu0.raw" 6 2)" "$(vl "$W/vu1.raw" 6 2)" -0.3,1.5 7.5,10 6.5,9 -0.3,3
 # 5.1 film sound, then 5 s of stereo in the same cable, then 5.1 again: both kinds lifted, and no jump where it changes over
 ff -i "$W/ve_51.flac" -i "$W/ve_st51.flac" -filter_complex "[0:a]asplit[a][c];[a][1:a][c]concat=n=3:v=0:a=1" -c:a flac "$W/ve_sw.flac"
 run "$W/ve_sw.flac" "$W/sw0.raw" $SIXARGS --vocal 0 && run "$W/ve_sw.flac" "$W/sw1.raw" $SIXARGS --vocal 100 && {
@@ -444,9 +444,15 @@ e = []
 for k in range(500):
     p = (2, 7 + k * 0.01, 7.01 + k * 0.01); a = lev(seg(A, *p), 3000); e += [lev(seg(B, *p), 3000) - a] if a > -60 else e[-1:]
 j = max(abs(a - b) for a, b in zip(e, e[1:]))
-ok = all(10 < v < 13 for v in d) and j < 1.5
+ok = all(6.5 < v < 9 for v in d) and j < 1.5
 print(("ok " if ok else "BAD ") + "%+.1f, %+.1f, %+.1f dB, biggest step %.2f dB per 10 ms" % (*d, j))' "$W/sw0.raw" "$W/sw1.raw")
     case "$r" in ok*) pass "vocal, 5.1 then stereo then 5.1 in one cable: ${r#ok }";; *) fail "vocal, 5.1 then stereo then 5.1: ${r#BAD }";; esac
+}
+run "$W/ve_mid.flac" "$W/ve2.raw" $STARGS --vocal 200 && within "vocal 200%: twice the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve2.raw" 2 0)" -2,3 15,20 13,18 -2,6
+run "$W/ve_mid.flac" "$W/ve3.raw" $STARGS --vocal 300 && { cmp -s "$W/ve2.raw" "$W/ve3.raw" && pass "vocal 300% held to 200%" || fail "vocal 300% isn't held to 200%"; }
+run "$W/ve_51.flac" "$W/v6n.raw" $STARGS --vocal 100 --vocal-no-duck && {
+    within "vocal no duck, 5.1: centre lifted as with it" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v6n.raw" 6 2)" -0.2,1.5 7.5,10 6.5,9 -0.2,3
+    within "vocal no duck, 5.1: front left left as it is" "$("$PY" -I "$W/lev.py" "$W/v60.raw" 6 0 1300 2200)" "$("$PY" -I "$W/lev.py" "$W/v6n.raw" 6 0 1300 2200)" -0.1,0.1 -0.1,0.1
 }
 run "$W/ve_mid.flac" "$W/ved.spdif" --vocal 100 && run "$W/ve_mid.flac" "$W/vedt.spdif" --dts --vocal 100 && pass "vocal with Dolby Digital and DTS runs"
 

@@ -50,7 +50,8 @@ docs/PLAN.md the roadmap.
   Since Win 1.5.2 / Mac 1.4.2 the Listening slider is titled "Level at full volume" while following (`ListenTitleText`).
 
 - **Vocal enhancement (2026-12-17; Bridge Win 1.6.0 / Mac 1.5.0):** `core/pc_vocal.c/.h` is the Player's file (1.9.2, identical in both
-  repos; the design is described at its top: lift the voice + duck the rest, steering, own limiter). `sb_bridge_set_vocal(b, %)`, live;
+  repos; the design is described at its top: lift the voice + duck the rest, steering, own limiter). `sb_bridge_set_vocal(b, %)` (0..200 since
+  Win 1.6.2 / Mac 1.5.2), `sb_bridge_set_vocal_duck(b, on)` (atomic `voc_duck`, default 1; `pc_vocal_set_duck` in `apply_vocal`), both live;
   `apply_vocal` in the worker right after `apply_pregain`, on the interleaved input at the input's rate, before swr. Since 1.6.1 / Mac 1.5.1
   pc_vocal itself decides between the centre and FL/FR's common part (so the 5.1-cable-with-stereo logic in bridge.c is gone). Apps keep it in `LoudnessSettings`
   (`Vocal`, `VocalAmountPct`; Mac `vocal`, keys `vocalEnabled`, `vocalAmountPct`), not in PCLoudness. UI: `FlyoutWindow.xaml` (one row),

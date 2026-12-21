@@ -106,7 +106,7 @@
                 </Grid.ColumnDefinitions>
                 <CheckBox VerticalAlignment="Center" IsChecked="{Binding Vocal}" Content="Vocals" AutomationProperties.Name="Vocal enhancement"
                           ToolTip="Vocal enhancement: lifts voices and turns the rest down in the same range while someone speaks or sings." />
-                <Slider Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                <Slider Grid.Column="1" Minimum="0" Maximum="200" TickFrequency="5" SmallChange="5" LargeChange="10"
                         Value="{Binding VocalAmount}" IsEnabled="{Binding Vocal}" ToolTip="How much: 0% does nothing." AutomationProperties.Name="Vocal enhancement amount" />
                 <TextBlock Grid.Column="2" Text="{Binding VocalAmountLabel}" Style="{StaticResource ValueText}" />
             </Grid>

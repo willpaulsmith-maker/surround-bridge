@@ -38,8 +38,8 @@ as Dolby Digital (or DTS) 5.1. Switch it off and your previous output comes back
 **Upmix:** the same presets and sliders as Surround Player (Music, Movies & TV, Wide, Custom; surround
 level, centre focus, width, subwoofer; Advanced: crossover, bass routing, rear delay, rear high-cut).
 
-**Vocal enhancement** (1.6.0 / Mac 1.5.0): tick it and set the amount (0-100%) to bring voices forward: they are
-lifted, and the rest is turned down in the same range while someone speaks or sings. It looks for the voice in the
+**Vocal enhancement** (1.6.0 / Mac 1.5.0): tick it and set the amount (0-200% since 1.6.2 / Mac 1.5.2) to bring voices forward: they are
+lifted, and (unless "Turn other sounds down" is unticked) the rest is turned down in the same range while someone speaks or sings. It looks for the voice in the
 centre channel and between the front speakers (1.6.1 / Mac 1.5.1; before, only the centre in 5.1).
 
 **Loudness (ISO 226):** replaces the old bass and treble boost. Quiet sound loses bass, and treble to

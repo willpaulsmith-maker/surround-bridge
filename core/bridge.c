@@ -97,7 +97,8 @@ struct SBBridge {
     float pre_now;                       // worker: the linear pre-gain reached
     // vocal enhancement on the input, after the pre-gain (worker only, except the amount)
     PCVocal *vocal;
-    _Atomic int voc_amt;                 // 0..1000, sb_bridge_set_vocal
+    _Atomic int voc_amt;                 // 0..2000, sb_bridge_set_vocal (1000 = 100 %)
+    _Atomic int voc_duck;                // turn the rest down under the voice (1, the default), sb_bridge_set_vocal_duck
     _Atomic int loud_gen;
     int loud_gen_seen;
     AVAudioFifo *fifo;
@@ -134,6 +135,7 @@ SBBridge *sb_bridge_create(void) {
                           .lfe_db = -6, .crossover_hz = 100, .lfe_move = 0, .bass_db = 0, .rear_delay_ms = 10,
                           .rear_highcut_hz = 7000 };
     b->pre_now = 1.0f;
+    atomic_store(&b->voc_duck, 1);
     b->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     return b;
@@ -187,8 +189,12 @@ static void apply_pregain(SBBridge *b, float *x, int frames, int ch) {
 void sb_bridge_set_vocal(SBBridge *b, float percent) {
     if (!b) return;
     if (!(percent > 0)) percent = 0;
-    if (percent > 100) percent = 100;
+    if (percent > 200) percent = 200;   // 100 % = the original strength, up to twice its dB (Surround Player 1.10.4)
     atomic_store(&b->voc_amt, (int)lrintf(percent * 10));
+}
+
+void sb_bridge_set_vocal_duck(SBBridge *b, int on) {
+    if (b) atomic_store(&b->voc_duck, on ? 1 : 0);
 }
 
 // Vocal enhancement on a chunk of interleaved input. pc_vocal finds the voice itself: the centre, or the middle of front
@@ -197,6 +203,7 @@ static void apply_vocal(SBBridge *b, float *x, int frames) {
     if (!b->vocal) return;
     unsigned long long mask = b->in_lay.order == AV_CHANNEL_ORDER_NATIVE ? b->in_lay.u.mask : 0;
     void *d[1] = { x };
+    pc_vocal_set_duck(b->vocal, atomic_load(&b->voc_duck));
     pc_vocal_process(b->vocal, d, frames, b->in_ch, PC_VOCAL_FLT, mask, atomic_load(&b->voc_amt) / 1000.0);
 }
 

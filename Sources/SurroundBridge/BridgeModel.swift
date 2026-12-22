@@ -48,10 +48,77 @@ final class BridgeModel: ObservableObject {
             if outputUID != oldValue { restartIfOn() }
         }
     }
-    /// 0 Dolby Digital, 1 DTS, 2 multichannel PCM (HDMI receivers; SB_CODEC_*)
+    /// 0 Dolby Digital, 1 DTS, 2 multichannel PCM (HDMI receivers), 3 headphones (Mac 1.6.0; SB_CODEC_*)
     @Published var codec: Int = defaults.object(forKey: "codec") as? Int ?? 0 {
         didSet { d.set(codec, forKey: "codec"); if codec != oldValue { restartIfOn() } }
     }
+    // mono to surround (Mac 1.6.0, as Surround Player's): 0 off, 1 auto, 2 always; the room's level; 0 room, 1 small room
+    @Published var monoMode: Int = defaults.object(forKey: "monoMode") as? Int ?? 1 {
+        didSet { d.set(monoMode, forKey: "monoMode"); pushLoudness() }
+    }
+    @Published var monoAmountPct: Double = defaults.object(forKey: "monoAmountPct") as? Double ?? 50 {
+        didSet { d.set(monoAmountPct, forKey: "monoAmountPct"); pushLoudness() }
+    }
+    @Published var monoSize: Int = defaults.object(forKey: "monoSize") as? Int ?? 0 {
+        didSet { d.set(monoSize, forKey: "monoSize"); pushLoudness() }
+    }
+    // headphones (codec 3, Mac 1.6.0): the virtual room
+    @Published var hpModel: Int = defaults.object(forKey: "hpModel") as? Int ?? 0 { didSet { d.set(hpModel, forKey: "hpModel"); pushHeadphones() } }
+    @Published var hpRoom: Int = defaults.object(forKey: "hpRoom") as? Int ?? 1 { didSet { d.set(hpRoom, forKey: "hpRoom"); pushHeadphones() } }
+    @Published var hpRoomPct: Double = defaults.object(forKey: "hpRoomPct") as? Double ?? 50 { didSet { d.set(hpRoomPct, forKey: "hpRoomPct"); pushHeadphones() } }
+    @Published var hpBassDb: Double = defaults.object(forKey: "hpBassDb") as? Double ?? 0 { didSet { d.set(hpBassDb, forKey: "hpBassDb"); pushHeadphones() } }
+    @Published var hpBrirEq: Bool = defaults.object(forKey: "hpBrirEq") as? Bool ?? true { didSet { d.set(hpBrirEq, forKey: "hpBrirEq"); pushHeadphones() } }
+    @Published var hpBrirPath: String = defaults.string(forKey: "hpBrirPath") ?? "" { didSet { d.set(hpBrirPath, forKey: "hpBrirPath") } }
+    /// "", "loaded", or why the BRIR file was refused
+    @Published var hpBrirStatus: String = ""
+    var hpBrirText: String {
+        let name = (hpBrirPath as NSString).lastPathComponent
+        if hpBrirPath.isEmpty { return "No BRIR file chosen: the modelled room plays until you choose one." }
+        if hpBrirStatus == "loaded" { return "Using \(name)." }
+        if hpBrirStatus.isEmpty { return "\(name) (loading…)" }
+        return "\(name) can't be used: \(hpBrirStatus). The modelled room plays instead."
+    }
+
+    private func pushHeadphones() {
+        var h = SBHeadphones(model: Int32(hpModel), room: Int32(hpRoom), room_pct: Int32(hpRoomPct.rounded()),
+                             bass_db: Float(hpBassDb), brir_eq: hpBrirEq ? 1 : 0)
+        let bridge = self.bridge
+        queue.async { sb_bridge_set_headphones(bridge, &h) }
+    }
+
+    /// Choose (or with nil, clear) the BRIR file; loaded on the bridge's queue (it takes a moment).
+    func setBrirFile(_ path: String?) {
+        hpBrirStatus = ""
+        if let p = path { hpBrirPath = p; hpModel = 1 }
+        let bridge = self.bridge
+        queue.async {
+            var err = [CChar](repeating: 0, count: 256)
+            let rc = sb_bridge_load_brir(bridge, path, &err, Int32(err.count))
+            let msg = rc == 0 ? nil : String(cString: err)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.hpBrirStatus = msg ?? (path == nil ? "" : "loaded")
+                    if msg == nil && path == nil { self.hpBrirPath = "" }
+                    self.pushHeadphones()
+                }
+            }
+        }
+    }
+
+    private func initHeadphones() {
+        pushHeadphones()
+        guard !hpBrirPath.isEmpty else { return }
+        let path = hpBrirPath
+        let bridge = self.bridge
+        queue.async {
+            var err = [CChar](repeating: 0, count: 256)
+            let ok = FileManager.default.fileExists(atPath: path)
+            let rc = ok ? sb_bridge_load_brir(bridge, path, &err, Int32(err.count)) : -1
+            let msg = !ok ? "the file isn't there any more" : rc == 0 ? nil : String(cString: err)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.hpBrirStatus = msg ?? "loaded" } }
+        }
+    }
+
     @Published var ac3Bitrate: Int = defaults.object(forKey: "ac3Bitrate") as? Int ?? 640 {
         didSet { d.set(ac3Bitrate, forKey: "ac3Bitrate"); if ac3Bitrate != oldValue { restartIfOn() } }
     }
@@ -108,6 +175,7 @@ final class BridgeModel: ObservableObject {
     private init() {
         pushUpmix()
         pushLoudness()
+        initHeadphones()
         startVolumeWatch()
         refreshDevices()
         restoreOutputAfterCrash()
@@ -130,7 +198,7 @@ final class BridgeModel: ObservableObject {
         case .off: return "Off"
         case .starting: return "Starting…"
         case .running:
-            let codecName = codec == 2 ? "PCM" : codec == 1 ? "DTS" : "Dolby Digital"
+            let codecName = codec == 3 ? "Headphones" : codec == 2 ? "PCM" : codec == 1 ? "DTS" : "Dolby Digital"
             let oc = Int(status.out_channels)   // what goes out now (0: an older core)
             let lay = oc >= 8 ? "7.1" : oc >= 6 ? "5.1" : oc > 0 ? "stereo"
                 : upmix.enabled ? "5.1" : (status.channels >= 6 ? "5.1" : "stereo")
@@ -215,7 +283,7 @@ final class BridgeModel: ObservableObject {
         state = .starting
         generation += 1
         let gen = generation
-        let codec = Int32(self.codec == 2 ? SB_CODEC_PCM : self.codec == 1 ? SB_CODEC_DTS : SB_CODEC_AC3)
+        let codec = Int32(self.codec == 3 ? SB_CODEC_HEADPHONES : self.codec == 2 ? SB_CODEC_PCM : self.codec == 1 ? SB_CODEC_DTS : SB_CODEC_AC3)
         let ac3 = Int32(ac3Bitrate), dts = Int32(dtsBitrate)
         let bridge = self.bridge
         queue.async {
@@ -290,8 +358,10 @@ final class BridgeModel: ObservableObject {
         let pre = Float(min(0, max(-12, loudness.preGainDb)))
         let vocal = loudness.vocal ? Float(min(200, max(0, loudness.vocalAmountPct))) : 0
         let duck: Int32 = loudness.vocalDuck ? 1 : 0
+        let mMode = Int32(monoMode), mAmt = Int32(monoAmountPct.rounded()), mSmall = Int32(monoSize)
         let bridge = self.bridge
         queue.async {
+            sb_bridge_set_mono(bridge, mMode, mAmt, mSmall)
             sb_bridge_set_loudness(bridge, &l)
             sb_bridge_set_pregain(bridge, pre)
             sb_bridge_set_vocal(bridge, vocal)

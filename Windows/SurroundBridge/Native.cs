@@ -10,7 +10,7 @@ internal static unsafe class Native
 {
     private const string Dll = "bridgecore.dll";
 
-    public const int SB_CODEC_AC3 = 0, SB_CODEC_DTS = 1, SB_CODEC_PCM = 2;   // PCM: multichannel, exclusive (Mac 1.2.0)
+    public const int SB_CODEC_AC3 = 0, SB_CODEC_DTS = 1, SB_CODEC_PCM = 2, SB_CODEC_HEADPHONES = 3;   // PCM: multichannel, exclusive (Mac 1.2.0)
 
     [StructLayout(LayoutKind.Sequential)]
     public struct PCDevice
@@ -113,6 +113,20 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_pregain(IntPtr b, float db);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_vocal(IntPtr b, float percent);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_vocal_duck(IntPtr b, int on);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_mono(IntPtr b, int mode, int amountPct, int smallRoom);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SBHeadphones { public int model, room, room_pct; public float bass_db; public int brir_eq; }
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_headphones(IntPtr b, ref SBHeadphones h);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern int sb_bridge_load_brir(IntPtr b, byte[]? path, byte[] err, int errlen);
+    /// Loads a BRIR set (null or "" clears it). Null on success, else the reason.
+    public static string? LoadBrir(IntPtr b, string? path)
+    {
+        var err = new byte[256];
+        byte[]? utf8 = string.IsNullOrEmpty(path) ? null : System.Text.Encoding.UTF8.GetBytes(path + "\0");
+        if (sb_bridge_load_brir(b, utf8, err, err.Length) == 0) return null;
+        int n = Array.IndexOf(err, (byte)0);
+        return System.Text.Encoding.UTF8.GetString(err, 0, n < 0 ? err.Length : n);
+    }
     /// The loudness filter's response for these settings (core/pc_loudness.h), for the curve in Settings.
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);

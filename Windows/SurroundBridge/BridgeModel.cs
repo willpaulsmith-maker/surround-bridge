@@ -72,6 +72,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
         bridge = Native.sb_bridge_create();
         PushUpmix();
         PushLoudness();
+        InitHeadphones();
         RefreshDevices();
         if (autostart) RestoreOutputAfterCrash();
 
@@ -120,13 +121,95 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public int Codec
     {
         get => s.codec;
-        set { if (s.codec == value) return; s.codec = value; s.Save(); Changed(); Changed(nameof(IsDts)); Changed(nameof(IsAc3)); Changed(nameof(IsPcm)); Changed(nameof(HasBitrate)); RestartIfOn(); }
+        set { if (s.codec == value) return; s.codec = value; s.Save(); Changed(); Changed(nameof(IsDts)); Changed(nameof(IsAc3)); Changed(nameof(IsPcm)); Changed(nameof(HasBitrate)); Changed(nameof(IsHeadphones)); RestartIfOn(); }
     }
     public bool IsDts => s.codec == 1;
     public bool IsAc3 => s.codec == 0;
     public bool IsPcm => s.codec == 2;
-    public bool HasBitrate => !IsPcm;
-    private string CodecName => IsPcm ? "PCM" : IsDts ? "DTS" : "Dolby Digital";
+    public bool IsHeadphones => s.codec == 3;
+    public bool HasBitrate => !IsPcm && !IsHeadphones;
+    private string CodecName => IsHeadphones ? "Headphones" : IsPcm ? "PCM" : IsDts ? "DTS" : "Dolby Digital";
+
+    // mono to surround (1.7.0)
+    public int MonoMode { get => s.monoMode; set { var v = Math.Clamp(value, 0, 2); if (v == s.monoMode) return; s.monoMode = v; s.Save(); Changed(); Changed(nameof(MonoOn)); PushLoudness(); } }
+    public bool MonoOn => s.monoMode != 0;
+    public double MonoAmountPct { get => s.monoAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); if (v == s.monoAmountPct) return; s.monoAmountPct = v; s.Save(); Changed(); Changed(nameof(MonoAmountLabel)); PushLoudness(); } }
+    public string MonoAmountLabel => s.monoAmountPct < 1 ? "Off" : $"{s.monoAmountPct} %";
+    public int MonoSize { get => s.monoSize; set { var v = Math.Clamp(value, 0, 1); if (v == s.monoSize) return; s.monoSize = v; s.Save(); Changed(); PushLoudness(); } }
+
+    // headphones (codec 3, 1.7.0)
+    public int HpModel { get => s.hpModel; set { var v = Math.Clamp(value, 0, 1); if (v == s.hpModel) return; s.hpModel = v; HpChanged(); } }
+    public int HpRoom { get => s.hpRoom; set { var v = Math.Clamp(value, 0, 2); if (v == s.hpRoom) return; s.hpRoom = v; HpChanged(); } }
+    public double HpRoomPct { get => s.hpRoomPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); if (v == s.hpRoomPct) return; s.hpRoomPct = v; HpChanged(); } }
+    public string HpRoomPctLabel => s.hpRoomPct < 1 ? "Head only" : $"{s.hpRoomPct} %";
+    public double HpBassDb { get => s.hpBassDb; set { var v = Math.Clamp(Math.Round(value * 2) / 2, -12, 12); if (v == s.hpBassDb) return; s.hpBassDb = v; HpChanged(); } }
+    public string HpBassLabel => Math.Abs(s.hpBassDb) < 0.25 ? "Flat" : $"{s.hpBassDb:+0.0;-0.0} dB";
+    public bool HpBrirEq { get => s.hpBrirEq; set { if (value == s.hpBrirEq) return; s.hpBrirEq = value; HpChanged(); } }
+    public bool HpModelled => s.hpModel == 0;
+    public bool HpUsesBrir => s.hpModel == 1;
+    public bool HpHasBrir => s.hpBrirPath.Length > 0;
+    /// "", "loaded", or why the file was refused
+    private string hpBrirStatus = "";
+    public string HpBrirText
+    {
+        get
+        {
+            string name = s.hpBrirPath.Length == 0 ? "" : System.IO.Path.GetFileName(s.hpBrirPath);
+            return s.hpBrirPath.Length == 0 ? "No BRIR file chosen: the modelled room plays until you choose one."
+                 : hpBrirStatus == "loaded" ? $"Using {name}."
+                 : hpBrirStatus.Length == 0 ? $"{name} (loading…)"
+                 : $"{name} can't be used: {hpBrirStatus}. The modelled room plays instead.";
+        }
+    }
+
+    private void HpChanged()
+    {
+        s.Save();
+        foreach (var n in new[] { nameof(HpModel), nameof(HpRoom), nameof(HpRoomPct), nameof(HpRoomPctLabel), nameof(HpBassDb), nameof(HpBassLabel),
+                                  nameof(HpBrirEq), nameof(HpModelled), nameof(HpUsesBrir), nameof(HpHasBrir), nameof(HpBrirText) })
+            Changed(n);
+        PushHeadphones();
+    }
+
+    private void PushHeadphones()
+    {
+        var h = new Native.SBHeadphones { model = s.hpModel, room = s.hpRoom, room_pct = s.hpRoomPct, bass_db = (float)s.hpBassDb, brir_eq = s.hpBrirEq ? 1 : 0 };
+        var b = bridge;
+        queue.Post(() => Native.sb_bridge_set_headphones(b, ref h));
+    }
+
+    /// Choose (or with null, clear) the BRIR file; it is loaded on the bridge's queue (it takes a moment).
+    public void SetBrirFile(string? path)
+    {
+        var b = bridge;
+        hpBrirStatus = "";
+        if (path != null) { s.hpBrirPath = path; s.hpModel = 1; }
+        HpChanged();
+        queue.Post(() =>
+        {
+            string? err = Native.LoadBrir(b, path);
+            ui.BeginInvoke(() =>
+            {
+                hpBrirStatus = err ?? (string.IsNullOrEmpty(path) ? "" : "loaded");
+                if (err == null && path == null) s.hpBrirPath = "";
+                HpChanged();
+            });
+        });
+    }
+
+    /// At start: the room settings, and the remembered BRIR file.
+    private void InitHeadphones()
+    {
+        PushHeadphones();
+        if (s.hpBrirPath.Length == 0) return;
+        var path = s.hpBrirPath;
+        var b = bridge;
+        queue.Post(() =>
+        {
+            string? err = System.IO.File.Exists(path) ? Native.LoadBrir(b, path) : "the file isn't there any more";
+            ui.BeginInvoke(() => { hpBrirStatus = err ?? "loaded"; HpChanged(); });
+        });
+    }
 
     public int Ac3Bitrate
     {
@@ -327,8 +410,10 @@ public sealed class BridgeModel : INotifyPropertyChanged
         var pre = (float)Math.Clamp(s.loudness.PreGainDb, -12, 0);
         float vocal = s.loudness.Vocal ? Math.Clamp(s.loudness.VocalAmountPct, 0, 200) : 0;
         int duck = s.loudness.VocalDuck ? 1 : 0;
+        int mMode = s.monoMode, mAmt = s.monoAmountPct, mSmall = s.monoSize;
         var b = bridge;
-        queue.Post(() => { Native.sb_bridge_set_loudness(b, ref l); Native.sb_bridge_set_pregain(b, pre); Native.sb_bridge_set_vocal(b, vocal); Native.sb_bridge_set_vocal_duck(b, duck); });
+        queue.Post(() => { Native.sb_bridge_set_loudness(b, ref l); Native.sb_bridge_set_pregain(b, pre); Native.sb_bridge_set_vocal(b, vocal); Native.sb_bridge_set_vocal_duck(b, duck);
+                           Native.sb_bridge_set_mono(b, mMode, mAmt, mSmall); });
     }
 
     // ------------------------------------------------------------------ status
@@ -466,7 +551,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
         int gen = ++generation;
         var cfg = new Native.SBConfig
         {
-            codec = IsPcm ? Native.SB_CODEC_PCM : IsDts ? Native.SB_CODEC_DTS : Native.SB_CODEC_AC3,
+            codec = IsHeadphones ? Native.SB_CODEC_HEADPHONES : IsPcm ? Native.SB_CODEC_PCM : IsDts ? Native.SB_CODEC_DTS : Native.SB_CODEC_AC3,
             ac3_bitrate_kbps = s.ac3Bitrate,
             dts_bitrate_kbps = s.dtsBitrate,
         };

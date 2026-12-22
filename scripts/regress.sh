@@ -401,6 +401,85 @@ for g in 0 6 12; do run "$W/pl.flac" "$W/pl$g.raw" $STARGS --loudness listen=40,
     within "pre-gain on a boosted 40 Hz tone: -6 to -12 dB exactly -6 (limiter idle)" "$p6" "$p12" -6.05,-5.95
     within "pre-gain on a boosted 40 Hz tone: 0 to -6 dB less than 6 (the limiter was working at 0)" "$p0" "$p6" -5.9,-0.5
 }
+echo "Mono to surround (as Surround Player's)"
+ff -f lavfi -i "anoisesrc=c=pink:a=0.3:d=8,volume='0.3+0.7*gt(sin(2*PI*1.3*t),0)':eval=frame" -ac 1 -t 8 -c:a flac "$W/ms_mono.flac"
+ff -f lavfi -i "anoisesrc=c=pink:a=0.3:d=8:seed=1" -f lavfi -i "anoisesrc=c=pink:a=0.3:d=8:seed=2" -filter_complex "[0][1]amerge=inputs=2" -t 8 -c:a flac "$W/ms_st.flac"
+cat > "$W/mslev.py" <<'EOF2'
+import sys, math
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); ch = 6; r = 48000
+seg = a[3 * r * ch: 7 * r * ch]
+db = []
+for c in range(ch):
+    x = seg[c::ch]; e = math.fsum(v * v for v in x) / max(1, len(x)); db.append(10 * math.log10(e) if e > 1e-15 else -150.0)
+lo, hi = (float(v) for v in sys.argv[2].split(','))
+d = db[0] - max(db[4], db[5])
+print(('ok ' if lo <= d <= hi else 'BAD ') + 'surrounds %.1f dB under the fronts' % d)
+EOF2
+ms() { local r; r=$("$PY" -I "$W/mslev.py" "$2" "$3"); case "$r" in ok*) pass "$1: ${r#ok }";; *) fail "$1: ${r#BAD }";; esac; }
+run "$W/ms_mono.flac" "$W/ms0.raw" --pcm && ms "mono, off: silent surrounds" "$W/ms0.raw" 60,200
+run "$W/ms_mono.flac" "$W/ms1.raw" --pcm --mono 1,50,0 && ms "mono, auto 50%: a room in the surrounds" "$W/ms1.raw" 9,16
+run "$W/ms_mono.flac" "$W/ms2.raw" --pcm --mono 1,50,1 && ms "mono, auto 50% small room" "$W/ms2.raw" 9,18
+run "$W/ms_st.flac" "$W/ms3.raw" --pcm && run "$W/ms_st.flac" "$W/ms4.raw" --pcm --mono 1,100,0 && {
+    cmp -s "$W/ms3.raw" "$W/ms4.raw" && pass "stereo, auto: left exactly as it was" || fail "stereo, auto: changed"
+}
+
+echo "Headphones (SB_CODEC_HEADPHONES, the Headphone Virtualiser's engine)"
+cat > "$W/hpclick.py" <<'EOF2'
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read())
+def first(c):
+    x = a[c::2]; pk = max(abs(v) for v in x)
+    for i, v in enumerate(x):
+        if abs(v) > 0.3 * pk: return i, pk
+(il, pl), (ir, pr) = first(0), first(1)
+rule, base = sys.argv[2], int(sys.argv[3])
+ok = {'left': il < ir and pl > pr * 1.3, 'right': ir < il and pr > pl * 1.3,
+      'centre': abs(il - ir) <= 1 and abs(pl - pr) < 0.05 * pl}[rule] and min(il, ir) - base in range(0, 40)
+print(('ok ' if ok else 'BAD ') + 'left ear at +%d (%.3f), right ear at +%d (%.3f)' % (il - base, pl, ir - base, pr))
+EOF2
+hpc() { local r; r=$("$PY" -I "$W/hpclick.py" "$2" "$3" "$4"); case "$r" in ok*) pass "$1: ${r#ok }";; *) fail "$1: ${r#BAD }";; esac; }
+for c in FL SR FC; do
+    e=""; for k in FL FR FC LFE SL SR; do if [ "$k" = "$c" ]; then e="$e|if(eq(n,48000),0.8,0)"; else e="$e|0"; fi; done
+    ff -f lavfi -i "aevalsrc='${e#|}':c=5.1(side):s=48000:d=3" -t 3 -c:a flac "$W/hp_$c.flac"
+done
+"$PY" -I - "$W/brir14.wav" <<'EOF2'
+import sys, struct, random, math
+fs = 48000; n = int(0.3 * fs); ch = 14; random.seed(3)
+ipsi = {0, 2, 4, 6, 7, 9, 11, 13}   # HeSuVi order: FL-L FL-R SL-L SL-R BL-L BL-R FC-L FR-R FR-L SR-R SR-L BR-R BR-L FC-R
+data = [[0.0] * n for _ in range(ch)]
+for c in range(ch):
+    dl, g = (int(0.0002 * fs), 0.9) if c in ipsi else (int(0.0006 * fs), 0.45)
+    if c in (6, 13): dl, g = int(0.0003 * fs), 0.7
+    data[c][dl] = g
+    for i in range(int(0.002 * fs), n): data[c][i] += random.gauss(0, 1) * 0.02 * math.exp(-i / (0.06 * fs))
+with open(sys.argv[1], 'wb') as f:
+    nb = n * ch * 4
+    f.write(b'RIFF' + struct.pack('<I', 36 + nb) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 3, ch, fs, fs * ch * 4, ch * 4, 32) + b'data' + struct.pack('<I', nb))
+    f.write(b''.join(struct.pack('<' + 'f' * ch, *[data[c][i] for c in range(ch)]) for i in range(n)))
+EOF2
+run "$W/hp_FL.flac" "$W/hp1.raw" --no-upmix --headphones 0 && {
+    hpc "headphones, modelled: front left at the left ear" "$W/hp1.raw" left 48000
+    grep -q "^output: Headphones: binaural from 5.1(side) 48 kHz" "$W/log.txt" && pass "headphones: output described" || fail "headphones: $(grep '^output' "$W/log.txt")"
+}
+run "$W/hp_SR.flac" "$W/hp2.raw" --headphones 0 && hpc "headphones, modelled: surround right at the right ear" "$W/hp2.raw" right 48000
+run "$W/hp_FC.flac" "$W/hp3.raw" --headphones 0 && hpc "headphones, modelled: centre at both ears" "$W/hp3.raw" centre 48000
+run "$W/hp_SR.flac" "$W/hp4.raw" --headphones 1 --brir "$W/brir14.wav" && {
+    grep -q "^brir: loaded" "$W/log.txt" && pass "BRIR set loaded" || fail "BRIR: $(grep '^brir' "$W/log.txt")"
+    hpc "headphones, BRIR: surround right, after one 1024-sample block" "$W/hp4.raw" right 49024
+}
+run "$W/hp_FL.flac" "$W/hp5.raw" --no-upmix --headphones 1 --brir "$W/brir14.wav" && hpc "headphones, BRIR: front left" "$W/hp5.raw" left 49024
+ff -f lavfi -i "aevalsrc=0|0|0:s=48000:d=1" -t 1 -c:a pcm_f32le "$W/brir3.wav"
+run "$W/hp_SR.flac" "$W/hp6.raw" --headphones 1 --brir "$W/brir3.wav" && {
+    grep -q "^brir: .*3 channels" "$W/log.txt" && pass "a 3-channel file is refused as a BRIR set" || fail "bad BRIR: $(grep '^brir' "$W/log.txt")"
+    hpc "refused BRIR: the modelled room instead" "$W/hp6.raw" right 48000
+}
+run "$W/ms_st.flac" "$W/hp7.raw" --headphones 0 && {
+    grep -q "^output: Headphones: binaural from 5.1(side) 48 kHz (upmixed from stereo)" "$W/log.txt" && pass "headphones: stereo upmixed to 5.1 first" || fail "headphones upmix: $(grep '^output' "$W/log.txt")"
+    "$PY" -I -c "import os,sys; sys.exit(0 if os.path.getsize('$W/hp7.raw') >= 8*48000*2*4*0.95 else 1)" && pass "headphones: two channels out" || fail "headphones: dump size"
+}
+
 echo "Vocal enhancement"
 VO="60 1000 3000 12000"
 vl() { "$PY" -I "$W/lev.py" "$1" "$2" "$3" $VO; }

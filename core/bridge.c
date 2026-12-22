@@ -7,6 +7,8 @@
 #include "pc_encode.h"
 #include "pc_loudness.h"
 #include "pc_vocal.h"
+#include "pc_monosur.h"
+#include "hp/hp_virt.h"
 #include "pc_output.h"
 #include "pc_platform.h"
 #include "pc_upmix.h"
@@ -99,6 +101,18 @@ struct SBBridge {
     PCVocal *vocal;
     _Atomic int voc_amt;                 // 0..2000, sb_bridge_set_vocal (1000 = 100 %)
     _Atomic int voc_duck;                // turn the rest down under the voice (1, the default), sb_bridge_set_vocal_duck
+    // mono to surround (Win 1.7.0 / Mac 1.6.0): a room for mono input, on the upmix's stereo input (worker; settings atomic)
+    PCMonoSur *mono;
+    _Atomic int mono_mode, mono_amt, mono_size;
+    // headphones (SB_CODEC_HEADPHONES): the speaker channels made binaural (hp/hp_virt.c) for a shared stereo output.
+    // Settings and the BRIR under `lock` (+ hp_gen, brir_gen); the chain: worker.
+    SBHeadphones hp_cfg;
+    int hp_gen, hp_seen, brir_gen, brir_seen, hp_brir_ok;
+    float *brir; int brir_ch, brir_frames, brir_rate;
+    HPChain *hp;
+    float *hp_out, *hp_dev; int hp_cap;
+    int dev_ch;
+    _Atomic int hp_lat;                  // the chain's delay in samples (for the latency estimate)
     _Atomic int loud_gen;
     int loud_gen_seen;
     AVAudioFifo *fifo;
@@ -136,6 +150,8 @@ SBBridge *sb_bridge_create(void) {
                           .rear_highcut_hz = 7000 };
     b->pre_now = 1.0f;
     atomic_store(&b->voc_duck, 1);
+    atomic_store(&b->mono_amt, 50);
+    b->hp_cfg = (SBHeadphones){ .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
     b->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     return b;
@@ -144,6 +160,9 @@ SBBridge *sb_bridge_create(void) {
 void sb_bridge_destroy(SBBridge *b) {
     if (!b) return;
     sb_bridge_stop(b);
+    free(b->brir);
+    free(b->hp_out);
+    free(b->hp_dev);
     pc_mutex_destroy(&b->lock);
     av_free(b);
 }
@@ -191,6 +210,107 @@ void sb_bridge_set_vocal(SBBridge *b, float percent) {
     if (!(percent > 0)) percent = 0;
     if (percent > 200) percent = 200;   // 100 % = the original strength, up to twice its dB (Surround Player 1.10.4)
     atomic_store(&b->voc_amt, (int)lrintf(percent * 10));
+}
+
+void sb_bridge_set_mono(SBBridge *b, int mode, int amount_pct, int small_room) {
+    if (!b) return;
+    atomic_store(&b->mono_mode, mode < 0 ? 0 : mode > 2 ? 2 : mode);
+    atomic_store(&b->mono_amt, amount_pct < 0 ? 0 : amount_pct > 100 ? 100 : amount_pct);
+    atomic_store(&b->mono_size, small_room ? 1 : 0);
+}
+
+void sb_bridge_set_headphones(SBBridge *b, const SBHeadphones *h) {
+    if (!b || !h) return;
+    pc_mutex_lock(&b->lock);
+    b->hp_cfg = *h;
+    b->hp_gen++;
+    pc_mutex_unlock(&b->lock);
+}
+
+// A BRIR set from any audio file FFmpeg reads (HeSuVi 14-channel WAV, Impulcifer's 16, a 4-channel stereo pair), up to
+// 4 s at its own rate (the virtualiser trims and resamples it). NULL / "" clears it.
+int sb_bridge_load_brir(SBBridge *b, const char *path, char *err, int errlen) {
+    if (!b) return -1;
+    if (!path || !*path) {
+        pc_mutex_lock(&b->lock);
+        free(b->brir); b->brir = NULL; b->brir_ch = b->brir_frames = 0; b->brir_gen++;
+        pc_mutex_unlock(&b->lock);
+        return 0;
+    }
+    AVFormatContext *fc = NULL;
+    AVCodecContext *dc = NULL;
+    AVPacket *pk = av_packet_alloc();
+    AVFrame *fr = av_frame_alloc();
+    float *buf = NULL; int ch = 0, rate = 0, frames = 0, cap = 0, rc = -1;
+    if (avformat_open_input(&fc, path, NULL, NULL) < 0 || avformat_find_stream_info(fc, NULL) < 0) {
+        snprintf(err, errlen, "Couldn't open the file"); goto done;
+    }
+    int si = av_find_best_stream(fc, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    if (si < 0) { snprintf(err, errlen, "No audio in the file"); goto done; }
+    const AVCodec *codec = avcodec_find_decoder(fc->streams[si]->codecpar->codec_id);
+    if (!codec || !(dc = avcodec_alloc_context3(codec)) ||
+        avcodec_parameters_to_context(dc, fc->streams[si]->codecpar) < 0 || avcodec_open2(dc, codec, NULL) < 0) {
+        snprintf(err, errlen, "Can't decode this file's audio"); goto done;
+    }
+    ch = dc->ch_layout.nb_channels; rate = dc->sample_rate;
+    if (ch < 2 || ch > 16 || rate < 8000) { snprintf(err, errlen, "%d channels at %d Hz: not a BRIR set", ch, rate); goto done; }
+    const int max = rate * 4;
+    for (int eof = 0; !eof && frames < max;) {
+        int r = av_read_frame(fc, pk);
+        if (r < 0) { eof = 1; avcodec_send_packet(dc, NULL); }
+        else if (pk->stream_index == si) avcodec_send_packet(dc, pk);
+        av_packet_unref(pk);
+        while (avcodec_receive_frame(dc, fr) >= 0) {
+            int n = fr->nb_samples;
+            if (frames + n > max) n = max - frames;
+            if (n > 0 && frames + n > cap) {
+                int nc = (frames + n) * 2;
+                float *nb = realloc(buf, sizeof(float) * (size_t)ch * nc);
+                if (!nb) { snprintf(err, errlen, "Out of memory"); av_frame_unref(fr); goto done; }
+                buf = nb; cap = nc;
+            }
+            const int pl = av_sample_fmt_is_planar(fr->format);
+            for (int i = 0; i < n; i++)
+                for (int c = 0; c < ch; c++) {
+                    const uint8_t *src = pl ? fr->extended_data[c] : fr->extended_data[0];
+                    const int idx = pl ? i : i * ch + c;
+                    float v;
+                    switch (av_get_packed_sample_fmt(fr->format)) {
+                    case AV_SAMPLE_FMT_FLT: v = ((const float *)src)[idx]; break;
+                    case AV_SAMPLE_FMT_DBL: v = (float)((const double *)src)[idx]; break;
+                    case AV_SAMPLE_FMT_S16: v = ((const int16_t *)src)[idx] / 32768.0f; break;
+                    case AV_SAMPLE_FMT_S32: v = (float)(((const int32_t *)src)[idx] / 2147483648.0); break;
+                    case AV_SAMPLE_FMT_U8: v = (((const uint8_t *)src)[idx] - 128) / 128.0f; break;
+                    default: v = 0;
+                    }
+                    buf[(size_t)(frames + i) * ch + c] = v;
+                }
+            frames += n > 0 ? n : 0;
+            av_frame_unref(fr);
+        }
+    }
+    if (frames < 64) { snprintf(err, errlen, "The file is too short"); goto done; }
+    {   // the same parser the chain uses, so a wrong file is reported now
+        HPChain *t = hp_create(48000);
+        char e[160] = "";
+        int ok = t && hp_set_brir(t, buf, ch, frames, rate, e, sizeof(e)) == 0;
+        hp_free(t);
+        if (!ok) { snprintf(err, errlen, "%s", e[0] ? e : "Not a BRIR set"); goto done; }
+    }
+    pc_mutex_lock(&b->lock);
+    free(b->brir);
+    b->brir = buf; buf = NULL;
+    b->brir_ch = ch; b->brir_frames = frames; b->brir_rate = rate;
+    b->brir_gen++;
+    pc_mutex_unlock(&b->lock);
+    rc = 0;
+done:
+    free(buf);
+    av_frame_free(&fr);
+    av_packet_free(&pk);
+    avcodec_free_context(&dc);
+    avformat_close_input(&fc);
+    return rc;
 }
 
 void sb_bridge_set_vocal_duck(SBBridge *b, int on) {
@@ -401,6 +521,65 @@ static void update_out_peaks(SBBridge *b, uint8_t **d, int n) {
 }
 
 // PCM: everything in the fifo, as packed float frames in the device's layout.
+// Headphones: new settings or a new BRIR, at their generation changes (worker; a BRIR takes a moment to design).
+static void hp_update(SBBridge *b) {
+    pc_mutex_lock(&b->lock);
+    int gen = b->hp_gen, bgen = b->brir_gen;
+    SBHeadphones h = b->hp_cfg;
+    float *brir = NULL; int bch = 0, bfr = 0, brate = 0;
+    if (bgen != b->brir_seen && b->brir) {
+        size_t sz = sizeof(float) * (size_t)b->brir_ch * b->brir_frames;
+        if ((brir = malloc(sz))) { memcpy(brir, b->brir, sz); bch = b->brir_ch; bfr = b->brir_frames; brate = b->brir_rate; }
+    }
+    pc_mutex_unlock(&b->lock);
+    if (gen == b->hp_seen && bgen == b->brir_seen) return;
+    if (bgen != b->brir_seen) {
+        char e[160] = "";
+        b->hp_brir_ok = brir && hp_set_brir(b->hp, brir, bch, bfr, brate, e, sizeof(e)) == 0;
+        free(brir);
+        b->brir_seen = bgen;
+    }
+    HPSettings s = { 0 };
+    s.virt = 1;
+    s.room = h.room < 0 ? 0 : h.room > 2 ? 2 : h.room;
+    s.room_pct = h.room_pct < 0 ? 0 : h.room_pct > 100 ? 100 : h.room_pct;
+    s.bass_db = h.bass_db < -12 ? -12 : h.bass_db > 12 ? 12 : h.bass_db;
+    s.model = h.model == 1 && b->hp_brir_ok ? 1 : 0;
+    s.brir_eq = h.brir_eq != 0;
+    s.vocal_duck = 1;   // (the bridge's own pre-gain, vocal, upmix and loudness run before; the chain's are off)
+    PCLoudness off = { 0 };
+    hp_set(b->hp, &s, &off);
+    b->hp_seen = gen;
+}
+
+// Headphones: n frames of speaker channels -> binaural in the device's front pair.
+static int hp_write(SBBridge *b, const float *in, int n, int serial) {
+    const int nch = b->enc_layout.nb_channels, dch = b->dev_ch < 2 ? 2 : b->dev_ch > 8 ? 8 : b->dev_ch;
+    uint64_t mask = b->enc_layout.order == AV_CHANNEL_ORDER_NATIVE ? b->enc_layout.u.mask : 0;
+    hp_update(b);
+    for (int off = 0; off < n;) {
+        int chunk = n - off > 4096 ? 4096 : n - off;
+        if (b->hp_cap < 4096) {
+            float *x = realloc(b->hp_out, sizeof(float) * 2 * 4096), *y = realloc(b->hp_dev, sizeof(float) * 8 * 4096);
+            if (x) b->hp_out = x;
+            if (y) b->hp_dev = y;
+            if (!x || !y) return -1;
+            b->hp_cap = 4096;
+        }
+        hp_process_mc(b->hp, in + (size_t)off * nch, nch, mask, b->hp_out, chunk);
+        const float *w = b->hp_out;
+        if (dch != 2) {
+            memset(b->hp_dev, 0, sizeof(float) * dch * chunk);
+            for (int i = 0; i < chunk; i++) { b->hp_dev[dch * i] = b->hp_out[2 * i]; b->hp_dev[dch * i + 1] = b->hp_out[2 * i + 1]; }
+            w = b->hp_dev;
+        }
+        if (pc_out_write(b->out, (const uint8_t *)w, chunk * dch * (int)sizeof(float), NAN, &b->out_serial, serial) < 0) return -1;
+        off += chunk;
+    }
+    atomic_store(&b->hp_lat, hp_latency(b->hp));
+    return 0;
+}
+
 static int send_pcm(SBBridge *b, int serial) {
     int n = av_audio_fifo_size(b->fifo);
     if (n <= 0) return 0;
@@ -409,8 +588,9 @@ static int send_pcm(SBBridge *b, int serial) {
     if (av_samples_alloc_array_and_samples(&tmp, NULL, ch, n, AV_SAMPLE_FMT_FLT, 0) < 0) return -1;
     av_audio_fifo_read(b->fifo, (void **)tmp, n);
     loud_apply(b, tmp, n);
-    update_out_peaks(b, tmp, n);
-    int r = pc_out_write(b->out, tmp[0], n * ch * (int)sizeof(float), NAN, &b->out_serial, serial) < 0 ? -1 : 0;
+    update_out_peaks(b, tmp, n);   // (headphones: the meters show the speaker channels)
+    int r = b->hp ? hp_write(b, (const float *)tmp[0], n, serial)
+                  : pc_out_write(b->out, tmp[0], n * ch * (int)sizeof(float), NAN, &b->out_serial, serial) < 0 ? -1 : 0;
     if (r == 0) b->out_samples += n;
     av_freep(&tmp[0]);
     av_freep(&tmp);
@@ -477,6 +657,10 @@ static int upmix_fifo(SBBridge *b, uint8_t **data, int n) {
             if (!b->um) return -1;
         }
         b->um_gen = gen;
+    }
+    if (b->mono && n > 0) {   // mono to surround: a room the upmix places in the surrounds
+        pc_monosur_set(b->mono, atomic_load(&b->mono_mode), atomic_load(&b->mono_amt) / 100.0, atomic_load(&b->mono_size));
+        pc_monosur_process(b->mono, (float *)data[0], (float *)data[1], n);
     }
     if (n > 0 && pc_upmix_send(b->um, data, n) < 0) return -1;
     AVFrame *f = av_frame_alloc();
@@ -984,9 +1168,36 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
     if (b->upmixing) b->enc_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_5POINT1;
     else if (b->in_ch > 2) b->enc_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_5POINT1;
     else b->enc_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO;
-    b->pcm = b->cfg.codec == SB_CODEC_PCM;
+    const int hp_mode = b->cfg.codec == SB_CODEC_HEADPHONES;
+    b->pcm = b->cfg.codec == SB_CODEC_PCM || hp_mode;
     int dts = b->cfg.codec == SB_CODEC_DTS;
-    if (b->pcm) {
+    if (hp_mode) {
+        // headphones: the speaker channels (5.1 from the upmix, or the input's own 5.1 / 7.1, or stereo) are made
+        // binaural in send_pcm; the device is opened shared (Windows' mixer), stereo, 48 kHz
+        if (!b->upmixing && b->in_ch >= 7) b->enc_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_7POINT1;
+        b->pcm_multi = b->enc_layout;
+        PCDeviceFormat sreq = { 0 };
+        sreq.channels = 2;
+        sreq.rate = 48000;
+        sreq.channel_mask = 0x3;
+        b->out = b->cfg.dump_path ? pc_out_open_file(b->cfg.dump_path, 0, 2, 48000, 0x3, err, errlen)
+                                  : pc_out_open(b->cfg.output_uid ? b->cfg.output_uid : "", PC_STREAM_PCM, &sreq, err, errlen);
+        if (!b->out) goto fail;
+        if (pc_out_rate(b->out) != 48000) {
+            snprintf(err, errlen, "The headphone output runs at %.0f Hz; headphones need it at 48 kHz (on a Mac: Audio MIDI "
+                     "Setup, the device, Format 48,000 Hz)", pc_out_rate(b->out));
+            goto fail;
+        }
+        b->dev_ch = pc_out_channels(b->out);
+        b->pcm_shared = 1;
+        b->fmt = AV_SAMPLE_FMT_FLT;
+        b->auto_enc = 0;
+        hp_free(b->hp);
+        b->hp = hp_create(48000);
+        if (!b->hp) { snprintf(err, errlen, "Out of memory"); goto fail; }
+        b->hp_seen = b->brir_seen = -1;   // settings and BRIR at the first write
+        atomic_store(&b->hp_lat, 0);
+    } else if (b->pcm) {
         // 3. multichannel PCM, exclusive: ask for the layout, then lay the audio out the way the
         //    device opened (its channel count and speaker order; pc_output converts the samples)
         if (!b->upmixing && b->in_ch >= 7) b->enc_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_7POINT1;
@@ -1066,6 +1277,8 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
     }
     b->loud = pc_loud_create(48000);
     b->vocal = pc_vocal_create((int)lrint(b->in_rate));
+    pc_monosur_free(&b->mono);
+    if (b->upmixing || b->autodetect) b->mono = pc_monosur_create(48000);
     if (!b->loud) { snprintf(err, errlen, "Out of memory"); goto fail; }
     b->loud_gen_seen = atomic_load(&b->loud_gen);
     {
@@ -1092,7 +1305,11 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
     char lay[64] = "";
     av_channel_layout_describe(&b->enc_layout, lay, sizeof(lay));
     pc_mutex_lock(&b->lock);
-    if (b->pcm)
+    if (b->hp)
+        snprintf(b->out_desc, sizeof(b->out_desc), "Headphones: binaural from %s 48 kHz%s -> %s", lay,
+                 b->autodetect ? " (stereo upmixed, multichannel as it is)" : b->upmixing ? " (upmixed from stereo)" : "",
+                 pc_out_description(b->out));
+    else if (b->pcm)
         snprintf(b->out_desc, sizeof(b->out_desc), "PCM %s 48 kHz%s%s -> %s", lay,
                  b->autodetect ? " (stereo upmixed, multichannel passed through)" : b->auto_enc ? " (2.0 while stereo plays)"
                  : b->upmixing ? " (upmixed from stereo)" : "",
@@ -1145,6 +1362,9 @@ void sb_bridge_stop(SBBridge *b) {
     pc_upmix_free(&b->um);
     pc_loud_free(&b->loud);
     pc_vocal_free(&b->vocal);
+    pc_monosur_free(&b->mono);
+    hp_free(b->hp);
+    b->hp = NULL;
     swr_free(&b->swr);
     swr_free(&b->remix);
     if (b->fifo) { av_audio_fifo_free(b->fifo); b->fifo = NULL; }
@@ -1185,7 +1405,7 @@ void sb_bridge_status(SBBridge *b, SBStatus *st) {
     st->target_ms = b->target_locked ? b->target * 1000 : 0;
     double lat = b->capfmt.latency + (b->upmixing ? 2048 / 48000.0 : 0) + (CHUNK / 2) / (b->in_rate > 0 ? b->in_rate : 48000)
                + (b->enc ? pc_enc_frame_size(b->enc) / 48000.0 : 0) + atomic_load(&b->st_fill)
-               + out_lat;
+               + out_lat + atomic_load(&b->hp_lat) / 48000.0;
     st->latency_ms = lat * 1000;
     for (int c = 0; c < 8; c++) {
         st->peak_db[c] = b->peaks[c] > 1e-6f ? 20 * log10f(b->peaks[c]) : -120;

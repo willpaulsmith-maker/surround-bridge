@@ -1,5 +1,17 @@
 # Changelog
 
+## [Windows 1.7.0 / Mac 1.6.0] — 2026-12-22
+
+From Surround Player 1.11 / 1.12.
+
+### Added
+- **Headphones (virtual surround)**: a fourth Format. The Headphone Virtualiser app's engine places each speaker of the 5.1
+  (from the upmix, or 5.1 / 7.1 from apps) around you in headphones. A built-in modelled room (size, level) or a BRIR file
+  (HeSuVi 14-channel, Impulcifer, a 4-channel stereo pair; with or without equalisation), and a bass shelf. Shared mode at
+  48 kHz. The meters show the speaker channels; the delay shown includes the virtualiser's.
+- **Mono recordings** (Settings ▸ Upmix): mono gets a quiet room that the upmix places in the surround speakers.
+  Automatic by default (stereo is left exactly as it is), Room amount, Room or Small room.
+
 ## [Windows 1.6.2 / Mac 1.5.2] — 2026-12-21
 
 Vocal enhancement now matches Surround Player 1.10.6.

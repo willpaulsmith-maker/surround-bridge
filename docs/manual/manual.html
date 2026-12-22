@@ -346,6 +346,17 @@
     <figcaption>Settings ▸ Upmix, with the Advanced section open.</figcaption></figure>
 </section>
 
+<section>
+  <h2>Mono recordings</h2>
+  <p>Settings ▸ Upmix ▸ <b>Mono recordings</b> (Windows 1.7 / Mac 1.6). A mono recording has no surround sound for the upmix to
+    find, so the surround speakers stay silent. <b>Automatic</b> (the default) gives mono a quiet room: reflections and a short
+    tail that differ left and right, which the upmix sends to the surround speakers, while voices and bass stay where they were.
+    It switches on when the sound is mono (left and right the same) and leaves stereo exactly as it is. <b>Always</b> adds the
+    room to stereo too; <b>Off</b> never does. <b>Room amount</b> sets how loud the room is (at 50% the surrounds sit about
+    12&nbsp;dB under the front speakers) and <b>Room sound</b> chooses a room or a smaller, drier one. It works while the upmix
+    is on, and adds atmosphere, not movement.</p>
+</section>
+
 <!-- ======================================================== 6 loudness (vocals first, on the same page) -->
 <section>
   <h2>Vocal enhancement</h2>
@@ -434,7 +445,24 @@
   <div class="tip" style="margin-top:5mm"><p><span class="label">Which format?</span>Choose <b>Dolby Digital</b> unless you have a reason
   not to: it works over optical and through TVs, and every surround decoder plays it. Choose
   <b>Multichannel PCM</b> if your computer is connected straight to an AV receiver by HDMI: it's
-  uncompressed and has the least delay. <b>DTS</b> is there for amps that prefer it (some TVs don't pass DTS through).</p></div>
+  uncompressed and has the least delay. <b>DTS</b> is there for amps that prefer it (some TVs don't pass DTS through).
+  <b>Headphones (virtual surround)</b> (Windows 1.7 / Mac 1.6) is for listening on headphones: see below.</p></div>
+
+  <h2>Headphones (virtual surround)</h2>
+  <p>Choose your headphones as the <b>Output</b> and <b>Headphones (virtual surround)</b> as the <b>Format</b>. Each speaker
+    of the 5.1 (from the upmix, or from apps that output 5.1 or 7.1) is then placed around you in the headphones, by the same
+    engine as the Headphone Virtualiser app. With the upmix off, stereo plays as two speakers in front of you. The sound goes
+    through the output's normal (shared) mode at 48&nbsp;kHz; on a Mac, set the headphones to 48,000&nbsp;Hz in Audio MIDI Setup.
+    A Headphones section appears under the format:</p>
+  <ul>
+    <li><b>Virtual room</b>: the built-in <i>Modelled room</i> (Room size Small, Medium or Large, and Room level; 0% leaves only
+      the head), or a <i>BRIR file</i>: a measurement of real speakers in a real room, as HeSuVi (14-channel WAV), Impulcifer, or a
+      4-channel stereo pair, at any sample rate. <b>Choose BRIR file…</b> loads one and remembers it; if a file can't be used, the
+      reason is shown and the modelled room plays. <b>Equalise the BRIR</b>: untick it for sets already made for headphones.</li>
+    <li><b>Bass</b>: a shelf at 100&nbsp;Hz, ±12&nbsp;dB.</li>
+  </ul>
+  <p>The meters still show the speaker channels, and the delay shown in the menu includes the virtualiser's (about 21&nbsp;ms
+    with a BRIR, none with the modelled room).</p>
 
 </section>
 

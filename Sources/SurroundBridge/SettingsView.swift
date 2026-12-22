@@ -1,6 +1,7 @@
 // Settings window: General (output, codec), Upmix (the same controls as Surround Player), About.
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     var body: some View {
@@ -38,8 +39,11 @@ struct GeneralSettings: View {
                     Text("Dolby Digital (AC3)").tag(0)
                     Text("DTS").tag(1)
                     Text("Multichannel PCM").tag(2)
+                    Text("Headphones (virtual surround)").tag(3)
                 }
-                if model.codec == 2 {
+                if model.codec == 3 {
+                    note("Surround through headphones: each speaker of the 5.1 (from the upmix, or from apps that output 5.1 or 7.1) is placed around you, the way the Headphone Virtualiser app does it. Choose your headphones as the Output above, set to 48,000 Hz in Audio MIDI Setup.")
+                } else if model.codec == 2 {
                     note("Uncompressed 5.1, for an AV receiver connected to the Mac by HDMI: the best quality and less delay. Optical (S/PDIF) can't carry it, so for a TV that passes sound on to an amp over optical, use Dolby Digital.")
                 } else if model.codec == 0 {
                     Picker("Dolby Digital bitrate", selection: $model.ac3Bitrate) {
@@ -55,6 +59,41 @@ struct GeneralSettings: View {
                     note("Some TVs don't pass DTS on to an amp over optical. If the amp stays silent, use Dolby Digital.")
                 }
             } header: { Text("Surround format") }
+
+            if model.codec == 3 {
+                Section {
+                    Picker("Virtual room", selection: $model.hpModel) {
+                        Text("Modelled room (built in)").tag(0)
+                        Text("BRIR file (HeSuVi / Impulcifer)").tag(1)
+                    }
+                    if model.hpModel == 0 {
+                        Picker("Room size", selection: $model.hpRoom) {
+                            Text("Small").tag(0); Text("Medium").tag(1); Text("Large").tag(2)
+                        }
+                        HStack {
+                            Slider(value: $model.hpRoomPct, in: 0...100, step: 5) { Text("Room level") }
+                            Text(model.hpRoomPct < 1 ? "Head only" : "\(Int(model.hpRoomPct)) %").monospacedDigit().frame(width: 84, alignment: .trailing)
+                        }
+                    } else {
+                        note(model.hpBrirText)
+                        HStack {
+                            Button("Choose BRIR file…") {
+                                let panel = NSOpenPanel()
+                                panel.allowedContentTypes = [.wav, .audio]
+                                panel.allowsMultipleSelection = false
+                                if panel.runModal() == .OK, let url = panel.url { model.setBrirFile(url.path) }
+                            }
+                            Button("Clear") { model.setBrirFile(nil) }.disabled(model.hpBrirPath.isEmpty)
+                        }
+                        Toggle("Equalise the BRIR (untick for sets already made for headphones)", isOn: $model.hpBrirEq)
+                    }
+                    HStack {
+                        Slider(value: $model.hpBassDb, in: -12...12, step: 0.5) { Text("Bass") }
+                        Text(abs(model.hpBassDb) < 0.25 ? "Flat" : String(format: "%+.1f dB", model.hpBassDb)).monospacedDigit().frame(width: 84, alignment: .trailing)
+                    }
+                    note("A BRIR file is a measurement of real speakers in a real room (HeSuVi 14-channel WAV, Impulcifer, or a 4-channel stereo pair). With the upmix off, stereo plays as two speakers in front of you.")
+                } header: { Text("Headphones") }
+            }
 
             Section {
                 Toggle("Start Surround Bridge when you log in", isOn: $model.launchAtLogin)
@@ -80,6 +119,22 @@ struct UpmixSettingsView: View {
                 }
                 note("Changes apply while it plays. Sound that's already 5.1 (from apps that output it) isn't upmixed.")
             } header: { Text("Stereo Upmix") }
+            Section {
+                Picker("Room for mono", selection: $model.monoMode) {
+                    Text("Off").tag(0)
+                    Text("Automatic (when the sound is mono)").tag(1)
+                    Text("Always (also for stereo)").tag(2)
+                }
+                HStack {
+                    Slider(value: $model.monoAmountPct, in: 0...100, step: 5) { Text("Room amount") }
+                    Text(model.monoAmountPct < 1 ? "Off" : "\(Int(model.monoAmountPct)) %").monospacedDigit().frame(width: 84, alignment: .trailing)
+                }.disabled(model.monoMode == 0)
+                Picker("Room sound", selection: $model.monoSize) {
+                    Text("Room").tag(0)
+                    Text("Small room").tag(1)
+                }.disabled(model.monoMode == 0)
+                note("Mono has no surround sound for the upmix to find, so the surround speakers stay silent. With this on, mono gets a quiet room (reflections that differ left and right), which the upmix sends to the surround speakers; voices and bass stay where they were. Automatic switches it on when the sound is mono and leaves stereo exactly as it is. It works while the upmix is on.")
+            } header: { Text("Mono recordings") }
             Section {
                 VocalSliders(compact: false)
                 note("Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. It looks for the voice in the centre channel, where films put the dialogue, and in the middle between the front speakers, where most music has the singer, so a snare or a solo there comes up too. If loud passages sound squeezed, lower Pre-gain under Loudness.")

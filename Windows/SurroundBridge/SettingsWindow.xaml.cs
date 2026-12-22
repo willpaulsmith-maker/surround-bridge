@@ -49,6 +49,14 @@ public partial class SettingsWindow : Window
                                                                          : (Style)FindResource("AccentButton");
     }
 
+    private void Brir_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choose a BRIR file", Filter = "BRIR (WAV)|*.wav|All files|*.*" };
+        if (dlg.ShowDialog(this) == true) model.SetBrirFile(dlg.FileName);
+    }
+
+    private void BrirClear_Click(object sender, RoutedEventArgs e) => model.SetBrirFile(null);
+
     private void Cable_Click(object sender, RoutedEventArgs e)
     {
         if (model.VirtualDeviceUid != null || CableSetup.Shared.Phase == CablePhase.Failed) CableSetup.OpenWebsite();

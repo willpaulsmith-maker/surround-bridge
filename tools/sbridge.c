@@ -145,6 +145,9 @@ int main(int argc, char **argv) {
     double seconds = 0;
     float pregain = 0, vocal = 0;
     int vocal_duck = 1;
+    int mono_mode = 0, mono_amt = 50, mono_small = 0;
+    SBHeadphones hp = { .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    const char *brir = NULL;
     int loud_toggle_ms = 0;
     PCLoudness loud = { .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                         .extrapolate = 1, .keep_level = 1 };
@@ -155,6 +158,13 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--output") && i + 1 < argc) out_want = argv[++i];
         else if (!strcmp(argv[i], "--dts")) cfg.codec = SB_CODEC_DTS;
         else if (!strcmp(argv[i], "--pcm")) cfg.codec = SB_CODEC_PCM;   // multichannel PCM, exclusive
+        else if (!strcmp(argv[i], "--headphones") && i + 1 < argc) {   // MODEL[,ROOM[,ROOMPCT[,BASS]]]: 0 modelled, 1 BRIR
+            cfg.codec = SB_CODEC_HEADPHONES;
+            sscanf(argv[++i], "%d,%d,%d,%f", &hp.model, &hp.room, &hp.room_pct, &hp.bass_db);
+        }
+        else if (!strcmp(argv[i], "--brir") && i + 1 < argc) brir = argv[++i];
+        else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,SMALL]]: 0 off, 1 auto, 2 always
+            sscanf(argv[++i], "%d,%d,%d", &mono_mode, &mono_amt, &mono_small);
         else if (!strcmp(argv[i], "--bitrate") && i + 1 < argc) cfg.ac3_bitrate_kbps = cfg.dts_bitrate_kbps = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--no-upmix")) up.enabled = 0;
         else if (!strcmp(argv[i], "--upmix-set") && i + 1 < argc) parse_upmix(argv[++i], &up);
@@ -203,6 +213,13 @@ int main(int argc, char **argv) {
     sb_bridge_set_pregain(b, pregain);
     sb_bridge_set_vocal(b, vocal);
     sb_bridge_set_vocal_duck(b, vocal_duck);
+    sb_bridge_set_mono(b, mono_mode, mono_amt, mono_small);
+    sb_bridge_set_headphones(b, &hp);
+    if (brir) {
+        char be[200] = "";
+        if (sb_bridge_load_brir(b, brir, be, sizeof(be)) == 0) printf("brir: loaded %s\n", brir);
+        else printf("brir: %s\n", be);
+    }
     char err[512] = "";
 #ifdef _WIN32
     timeBeginPeriod(1);   // pc_sleep_us granularity (the worker polls the input ring every 1 ms)

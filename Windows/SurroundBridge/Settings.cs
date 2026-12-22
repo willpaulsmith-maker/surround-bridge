@@ -12,12 +12,23 @@ public sealed class Settings
     public bool enabled { get; set; }
     public string outputUID { get; set; } = "";
     public string outputName { get; set; } = "";
-    public int codec { get; set; }                  // 0 AC3, 1 DTS, 2 multichannel PCM
+    public int codec { get; set; }                  // 0 AC3, 1 DTS, 2 multichannel PCM, 3 headphones (1.7.0)
     public int ac3Bitrate { get; set; } = 640;
     public int dtsBitrate { get; set; } = 1509;
     public bool autoSwitchOutput { get; set; } = true;
     public UpmixSettings upmix { get; set; } = new();
     public LoudnessSettings loudness { get; set; } = new();
+    // mono to surround (1.7.0, as Surround Player's): 0 off, 1 auto, 2 always; the room's level; 0 room, 1 small room
+    public int monoMode { get; set; } = 1;
+    public int monoAmountPct { get; set; } = 50;
+    public int monoSize { get; set; } = 0;
+    // headphones (codec 3, 1.7.0): the virtual room
+    public int hpModel { get; set; } = 0;           // 0 modelled room, 1 BRIR file
+    public int hpRoom { get; set; } = 1;            // 0 small, 1 medium, 2 large
+    public int hpRoomPct { get; set; } = 50;
+    public double hpBassDb { get; set; } = 0;
+    public string hpBrirPath { get; set; } = "";
+    public bool hpBrirEq { get; set; } = true;
     // the default outputs before the bridge switched them to the cable (restored when it's off,
     // or at the next launch after a crash)
     public string? restoreOutputUID { get; set; }

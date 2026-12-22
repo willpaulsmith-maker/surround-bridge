@@ -57,6 +57,18 @@ docs/PLAN.md the roadmap.
   (`Vocal`, `VocalAmountPct`; Mac `vocal`, keys `vocalEnabled`, `vocalAmountPct`), not in PCLoudness. UI: `FlyoutWindow.xaml` (one row),
   `SettingsWindow.xaml` Vocals; Mac `VocalSliders`. `sbridge --vocal PCT`; regress "Vocal enhancement". Not heard by ear yet.
 
+- **Mono to surround + headphones (2026-12-22; Win 1.7.0 / Mac 1.6.0), from Surround Player 1.11 / 1.12:** `core/pc_monosur.c/.h`
+  and `core/hp/` (hp_virt, hp_brir, hp_upmix, hp_thread) are identical to the Player's (and hp/ to the Android Headphone
+  Virtualiser's). Mono: `sb_bridge_set_mono(b, mode, amt, small_room)`, in `upmix_fifo` on the stereo FLTP before
+  `pc_upmix_send` (created when upmixing or autodetect). Headphones: `SB_CODEC_HEADPHONES` (3): `b->pcm` path, but the device
+  opened shared stereo 48 kHz (a file sink: 2 ch), `enc_layout` stays the speaker layout (5.1 / 7.1 / stereo; autodetect
+  still works, auto_enc off), `send_pcm` -> `hp_write` (after loud_apply and the out meters) -> binaural into the device's
+  FL/FR. `hp_update` picks up `SBHeadphones` (`sb_bridge_set_headphones`) and the BRIR (`sb_bridge_load_brir`, FFmpeg-decoded,
+  checked with a throwaway chain) at generation changes. `latency_ms` adds `hp_lat`. sbridge `--mono`, `--headphones
+  MODEL[,ROOM[,PCT[,BASS]]]`, `--brir F`; regress "Mono to surround" and "Headphones". Apps: Windows `Settings` (`mono*`,
+  `hp*`), `BridgeModel` (Mono*/Hp* props, `PushHeadphones`, `SetBrirFile`, `InitHeadphones`), SettingsWindow General ▸
+  Headphones (while Format is Headphones) and Upmix ▸ Mono recordings; Mac `BridgeModel` (same keys in UserDefaults),
+  SettingsView sections. `small` and `near` are Windows header macros: don't use them as names. Not heard by ear.
 - **Pre-gain (2026-12-15; Bridge Win 1.5.1 / Mac 1.4.1):** `sb_bridge_set_pregain(b, db)` (-12..0, live): the input chunk
   is turned down in the worker right after `update_peaks` (so the In meters show the level before it) and before swr, ramped
   linearly across the chunk (`apply_pregain`, `pre_mdb` atomic, `pre_now`). Apps keep it with the loudness settings

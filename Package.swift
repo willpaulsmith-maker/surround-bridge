@@ -35,7 +35,8 @@ let package = Package(
         .target(
             name: "BridgeCore",
             path: "core",
-            cSettings: [.unsafeFlags(["-I\(ffmpegPrefix)/include", "-O2", "-Wall", "-Wno-deprecated-declarations"])],
+            cSettings: [.unsafeFlags(["-I\(ffmpegPrefix)/include", "-O2", "-Wall", "-Wno-deprecated-declarations"]),
+                        .headerSearchPath(".")],   // hp/ includes pc_loudness.h and pc_vocal.h from core/
             linkerSettings: ffmpegLinks
         ),
         // the menu-bar app

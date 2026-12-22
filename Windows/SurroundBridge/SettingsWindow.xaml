@@ -80,6 +80,52 @@
                         </Grid>
                     </Border>
 
+                    <!-- headphones (1.7.0): the virtual room, while Format is Headphones -->
+                    <StackPanel Visibility="{Binding IsHeadphones, Converter={StaticResource Vis}}">
+                        <TextBlock Text="Headphones" Style="{StaticResource HeaderText}" />
+                        <Border Style="{StaticResource Section}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="92" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Virtual room" Style="{StaticResource FieldLabel}" />
+                                <ComboBox Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{x:Static local:Options.HpModels}" SelectedValuePath="Value"
+                                          SelectedValue="{Binding HpModel}" AutomationProperties.Name="Virtual room" />
+                                <TextBlock Grid.Row="1" Text="Room size" Style="{StaticResource FieldLabel}" Margin="0,10,12,0"
+                                           Visibility="{Binding HpModelled, Converter={StaticResource Vis}}" />
+                                <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,10,0,0" ItemsSource="{x:Static local:Options.HpRooms}"
+                                          SelectedValuePath="Value" SelectedValue="{Binding HpRoom}" AutomationProperties.Name="Room size"
+                                          Visibility="{Binding HpModelled, Converter={StaticResource Vis}}" />
+                                <TextBlock Grid.Row="2" Text="Room level" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,10,0,0"
+                                           Visibility="{Binding HpModelled, Converter={StaticResource Vis}}" />
+                                <Slider Grid.Row="2" Grid.Column="1" Margin="0,10,0,0" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                        Value="{Binding HpRoomPct}" AutomationProperties.Name="Room level" Visibility="{Binding HpModelled, Converter={StaticResource Vis}}" />
+                                <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,10,0,0" Text="{Binding HpRoomPctLabel}" Style="{StaticResource ValueText}"
+                                           Visibility="{Binding HpModelled, Converter={StaticResource Vis}}" />
+                                <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,10,0,0" Visibility="{Binding HpUsesBrir, Converter={StaticResource Vis}}">
+                                    <TextBlock Text="{Binding HpBrirText}" Style="{StaticResource BodyText}" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Content="Choose BRIR file…" Click="Brir_Click" Padding="10,4" />
+                                        <Button Content="Clear" Click="BrirClear_Click" Padding="10,4" Margin="8,0,0,0" IsEnabled="{Binding HpHasBrir}" />
+                                    </StackPanel>
+                                    <CheckBox Margin="0,8,0,0" IsChecked="{Binding HpBrirEq}" Content="Equalise the BRIR (untick for sets already made for headphones)" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="4" Text="Bass" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,10,0,0" />
+                                <Slider Grid.Row="4" Grid.Column="1" Margin="0,10,0,0" Minimum="-12" Maximum="12" TickFrequency="0.5" SmallChange="0.5" LargeChange="2"
+                                        Value="{Binding HpBassDb}" AutomationProperties.Name="Headphone bass" />
+                                <TextBlock Grid.Row="4" Grid.Column="2" Margin="0,10,0,0" Text="{Binding HpBassLabel}" Style="{StaticResource ValueText}" />
+                                <TextBlock Grid.Row="5" Grid.ColumnSpan="3" Style="{StaticResource CaptionText}" Margin="0,10,0,0"
+                                           Text="Surround through headphones: each speaker of the 5.1 (from the upmix, or from apps that output 5.1 or 7.1) is placed around you, the way the Headphone Virtualiser app does it. Choose your headphones as the Output above. With the upmix off, stereo plays as two speakers in front of you. A BRIR file is a measurement of real speakers in a real room (HeSuVi 14-channel WAV, Impulcifer, or a 4-channel stereo pair)." />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
                     <TextBlock Text="Virtual audio device" Style="{StaticResource HeaderText}" />
                     <Border Style="{StaticResource Section}">
                         <StackPanel>
@@ -123,6 +169,32 @@
                             <TextBlock Style="{StaticResource CaptionText}" Margin="0,10,0,0"
                                        Text="Changes apply while it plays. Sound that's already 5.1 (from apps that output it) isn't upmixed." />
                         </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Mono recordings" Style="{StaticResource HeaderText}" />
+                    <Border Style="{StaticResource Section}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="92" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Room for mono" Style="{StaticResource FieldLabel}" />
+                            <ComboBox Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{x:Static local:Options.MonoModes}" SelectedValuePath="Value"
+                                      SelectedValue="{Binding MonoMode}" AutomationProperties.Name="Mono recordings" />
+                            <TextBlock Grid.Row="1" Text="Room amount" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,10,0,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                    Value="{Binding MonoAmountPct}" IsEnabled="{Binding MonoOn}" AutomationProperties.Name="Room amount" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,10,0,0" Text="{Binding MonoAmountLabel}" Style="{StaticResource ValueText}" />
+                            <TextBlock Grid.Row="2" Text="Room sound" Style="{StaticResource FieldLabel}" Margin="0,10,12,0" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,10,0,0" ItemsSource="{x:Static local:Options.MonoSizes}"
+                                      SelectedValuePath="Value" SelectedValue="{Binding MonoSize}" IsEnabled="{Binding MonoOn}" AutomationProperties.Name="Room sound" />
+                            <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Style="{StaticResource CaptionText}" Margin="0,8,0,0"
+                                       Text="Mono has no surround sound for the upmix to find, so the surround speakers stay silent. With this on, mono gets a quiet room (reflections that differ left and right), which the upmix sends to the surround speakers; voices and bass stay where they were. Automatic switches it on when the sound is mono and leaves stereo exactly as it is. It works while the upmix is on." />
+                        </Grid>
                     </Border>
 
                     <TextBlock x:Name="VocalsHeader" Text="Vocals" Style="{StaticResource HeaderText}" />

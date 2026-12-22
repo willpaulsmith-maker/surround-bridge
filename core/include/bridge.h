@@ -46,7 +46,10 @@ typedef struct {
 // can't carry it). Upmixed stereo goes out as 5.1(side) at 48 kHz, 6/8-channel input in its own
 // layout, stereo with the upmix off as stereo. The audio is laid out in whatever the device opens
 // (its channel count and speaker order); the device must run at 48 kHz.
-enum { SB_CODEC_AC3 = 0, SB_CODEC_DTS = 1, SB_CODEC_PCM = 2 };
+// SB_CODEC_HEADPHONES (Win 1.7.0 / Mac 1.6.0): virtual surround for headphones: the speaker channels (5.1 from the upmix,
+// or the input's 5.1 / 7.1, or stereo as two speakers in front) are made binaural by the Headphone Virtualiser's engine
+// (hp/hp_virt.c) and played through the output's shared mode at 48 kHz (sb_bridge_set_headphones, sb_bridge_load_brir).
+enum { SB_CODEC_AC3 = 0, SB_CODEC_DTS = 1, SB_CODEC_PCM = 2, SB_CODEC_HEADPHONES = 3 };
 
 typedef struct {
     const char *input_uid;      // capture (virtual) device, from sb_list_inputs
@@ -105,6 +108,22 @@ PC_API void sb_bridge_set_pregain(SBBridge *b, float db);
 PC_API void sb_bridge_set_vocal(SBBridge *b, float percent);
 // Vocal enhancement: also turn the rest down while there is a voice (1, the default), or only lift the voice (0). Live.
 PC_API void sb_bridge_set_vocal_duck(SBBridge *b, int on);
+// Mono to surround (Win 1.7.0 / Mac 1.6.0): while the upmix runs, give mono input a quiet room (reflections that differ
+// left and right) that the upmix places in the surrounds. mode 0 off, 1 auto (mono found in the sound), 2 always;
+// amount 0..100 %; small_room 0 a room, 1 a small room. Live. (pc_monosur.c, as Surround Player's)
+PC_API void sb_bridge_set_mono(SBBridge *b, int mode, int amount_pct, int small_room);
+// Headphones (SB_CODEC_HEADPHONES): the virtual room. Live.
+typedef struct {
+    int model;       // 0 the modelled room (head model + reflections + reverb), 1 the BRIR set (sb_bridge_load_brir)
+    int room;        // modelled: 0 small, 1 medium, 2 large
+    int room_pct;    // 0..100: the modelled room's level (0 = head model only)
+    float bass_db;   // -12..+12: a low shelf at 100 Hz
+    int brir_eq;     // BRIR: equalise so a centred sound is flat (off for sets already made for headphones)
+} SBHeadphones;
+PC_API void sb_bridge_set_headphones(SBBridge *b, const SBHeadphones *h);
+// A BRIR set (HeSuVi 14-channel WAV, Impulcifer, a 4-channel stereo pair; any rate). NULL or "" clears it. 0 on success,
+// else -1 and the reason in err. Kept for later starts; used when model is 1.
+PC_API int sb_bridge_load_brir(SBBridge *b, const char *path, char *err, int errlen);
 // The loudness filter's response in dB (preamp included) at `n` log-spaced frequencies from 20 Hz to
 // 20 kHz, as it would run at `rate` (0 = 48 kHz) with these settings: for the curve in Settings.
 // Off, or listen = ref: all 0. Returns n (0 on bad arguments). (pc_loudness.c)

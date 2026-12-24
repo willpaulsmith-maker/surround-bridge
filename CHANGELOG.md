@@ -1,5 +1,15 @@
 # Changelog
 
+## [Windows 1.7.3 / Mac 1.6.3] — 2026-12-24
+
+### Fixed
+- **Headphones: "Shared PCM output … failed (0x80070057)"** with outputs that don't run at 48 kHz, which most Bluetooth
+  headphones (44.1 kHz) and many USB headsets don't. The format handed to Windows gave the wrong data rate whenever its
+  sample rate differed from the device's, and Windows refused it.
+- Headphones on a one-channel device (a Bluetooth "Headset" / "Hands-Free" entry) now get a mono mix instead of garbled sound.
+- The notice after a failed start no longer talks about HDMI in Headphones mode; it shows the reason and points to the
+  stereo "Headphones" entry of a Bluetooth device.
+
 ## [Windows 1.7.2 / Mac 1.6.2] — 2026-12-24
 
 ### Added

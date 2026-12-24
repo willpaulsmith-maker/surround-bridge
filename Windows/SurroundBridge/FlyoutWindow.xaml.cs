@@ -56,6 +56,11 @@ public partial class FlyoutWindow : Window
                 button = "Open the Sound control panel";
                 noticeAction = OpenSoundPanel;
                 break;
+            case BridgeState.Failed when model.IsHeadphones:
+                text = "It couldn't open the headphones" + (model.FailureDetail.Length > 0 ? $" ({model.FailureDetail})" : "") +
+                       ". Check that they are connected and chosen as the Output (for Bluetooth, the stereo \"Headphones\" " +
+                       "entry, not \"Headset\" or \"Hands-Free\"), then turn it off and on again.";
+                break;
             case BridgeState.Failed:
                 text = "It couldn't start. Check that nothing else is using the HDMI/optical output exclusively, then turn it off and on again.";
                 break;

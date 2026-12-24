@@ -554,7 +554,7 @@ static void hp_update(SBBridge *b) {
 
 // Headphones: n frames of speaker channels -> binaural in the device's front pair.
 static int hp_write(SBBridge *b, const float *in, int n, int serial) {
-    const int nch = b->enc_layout.nb_channels, dch = b->dev_ch < 2 ? 2 : b->dev_ch > 8 ? 8 : b->dev_ch;
+    const int nch = b->enc_layout.nb_channels, dch = b->dev_ch < 1 ? 2 : b->dev_ch > 8 ? 8 : b->dev_ch;   // 1: a mono headset
     uint64_t mask = b->enc_layout.order == AV_CHANNEL_ORDER_NATIVE ? b->enc_layout.u.mask : 0;
     hp_update(b);
     for (int off = 0; off < n;) {
@@ -570,7 +570,8 @@ static int hp_write(SBBridge *b, const float *in, int n, int serial) {
         const float *w = b->hp_out;
         if (dch != 2) {
             memset(b->hp_dev, 0, sizeof(float) * dch * chunk);
-            for (int i = 0; i < chunk; i++) { b->hp_dev[dch * i] = b->hp_out[2 * i]; b->hp_dev[dch * i + 1] = b->hp_out[2 * i + 1]; }
+            if (dch == 1) for (int i = 0; i < chunk; i++) b->hp_dev[i] = 0.5f * (b->hp_out[2 * i] + b->hp_out[2 * i + 1]);
+            else for (int i = 0; i < chunk; i++) { b->hp_dev[dch * i] = b->hp_out[2 * i]; b->hp_dev[dch * i + 1] = b->hp_out[2 * i + 1]; }
             w = b->hp_dev;
         }
         if (pc_out_write(b->out, (const uint8_t *)w, chunk * dch * (int)sizeof(float), NAN, &b->out_serial, serial) < 0) return -1;

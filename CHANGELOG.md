@@ -1,5 +1,17 @@
 # Changelog
 
+## [Windows 1.8.0 / Mac 1.7.0] — 2026-12-24
+
+### Added
+- **Virtual surround speakers**: a new Format, for two ordinary stereo speakers (from Surround Player 1.13). The headphone
+  sound (modelled room) is played with crosstalk cancellation, so each ear hears mainly its own speaker and the surrounds
+  seem to come from beside and partly behind you. Settings: the angle between the speakers from your seat (with a helper
+  that works it out from their spacing and your distance), strength, room level, and an on/off switch to compare. Bass and
+  the centre are left as they are. Works best for one listener sitting centred between the speakers.
+
+### Changed
+- The user manual's cover now names the version it was made for (it was stuck at 1.6.1).
+
 ## [Windows 1.7.3 / Mac 1.6.3] — 2026-12-24
 
 ### Fixed

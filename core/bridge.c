@@ -8,6 +8,7 @@
 #include "pc_loudness.h"
 #include "pc_vocal.h"
 #include "pc_monosur.h"
+#include "pc_xtc.h"
 #include "hp/hp_virt.h"
 #include "pc_output.h"
 #include "pc_platform.h"
@@ -108,6 +109,7 @@ struct SBBridge {
     // Settings and the BRIR under `lock` (+ hp_gen, brir_gen); the chain: worker.
     SBHeadphones hp_cfg;
     int hp_gen, hp_seen, brir_gen, brir_seen, hp_brir_ok;
+    PCXtc *xtc; int xtc_on;   // virtual surround speakers (worker thread)
     float *brir; int brir_ch, brir_frames, brir_rate;
     HPChain *hp;
     float *hp_out, *hp_dev; int hp_cap;
@@ -151,7 +153,7 @@ SBBridge *sb_bridge_create(void) {
     b->pre_now = 1.0f;
     atomic_store(&b->voc_duck, 1);
     atomic_store(&b->mono_amt, 50);
-    b->hp_cfg = (SBHeadphones){ .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    b->hp_cfg = (SBHeadphones){ .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1, .spk_span = 60, .spk_pct = 80 };
     b->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     return b;
@@ -544,12 +546,15 @@ static void hp_update(SBBridge *b) {
     s.room = h.room < 0 ? 0 : h.room > 2 ? 2 : h.room;
     s.room_pct = h.room_pct < 0 ? 0 : h.room_pct > 100 ? 100 : h.room_pct;
     s.bass_db = h.bass_db < -12 ? -12 : h.bass_db > 12 ? 12 : h.bass_db;
-    s.model = h.model == 1 && b->hp_brir_ok ? 1 : 0;
+    s.model = h.model == 1 && b->hp_brir_ok && !h.speakers ? 1 : 0;
     s.brir_eq = h.brir_eq != 0;
     s.vocal_duck = 1;   // (the bridge's own pre-gain, vocal, upmix and loudness run before; the chain's are off)
     PCLoudness off = { 0 };
     hp_set(b->hp, &s, &off);
     b->hp_seen = gen;
+    b->xtc_on = h.speakers != 0;
+    if (b->xtc_on && !b->xtc) b->xtc = pc_xtc_create(48000);
+    if (b->xtc) pc_xtc_set(b->xtc, h.spk_span > 0 ? h.spk_span : 60, h.speakers && !h.bypass ? h.spk_pct / 100.0 : 0.0);
 }
 
 // Headphones: n frames of speaker channels -> binaural in the device's front pair.
@@ -567,6 +572,7 @@ static int hp_write(SBBridge *b, const float *in, int n, int serial) {
             b->hp_cap = 4096;
         }
         hp_process_mc(b->hp, in + (size_t)off * nch, nch, mask, b->hp_out, chunk);
+        if (b->xtc && b->xtc_on) pc_xtc_process(b->xtc, b->hp_out, chunk);
         const float *w = b->hp_out;
         if (dch != 2) {
             memset(b->hp_dev, 0, sizeof(float) * dch * chunk);
@@ -1194,6 +1200,8 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
         b->fmt = AV_SAMPLE_FMT_FLT;
         b->auto_enc = 0;
         hp_free(b->hp);
+        pc_xtc_free(&b->xtc);
+        b->xtc_on = 0;
         b->hp = hp_create(48000);
         if (!b->hp) { snprintf(err, errlen, "Out of memory"); goto fail; }
         b->hp_seen = b->brir_seen = -1;   // settings and BRIR at the first write
@@ -1307,7 +1315,8 @@ int sb_bridge_start(SBBridge *b, const SBConfig *cfg, char *err, int errlen) {
     av_channel_layout_describe(&b->enc_layout, lay, sizeof(lay));
     pc_mutex_lock(&b->lock);
     if (b->hp)
-        snprintf(b->out_desc, sizeof(b->out_desc), "Headphones: binaural from %s 48 kHz%s -> %s", lay,
+        snprintf(b->out_desc, sizeof(b->out_desc), "%s from %s 48 kHz%s -> %s",
+                 b->hp_cfg.speakers ? "Virtual surround speakers: binaural with crosstalk cancellation" : "Headphones: binaural", lay,
                  b->autodetect ? " (stereo upmixed, multichannel as it is)" : b->upmixing ? " (upmixed from stereo)" : "",
                  pc_out_description(b->out));
     else if (b->pcm)
@@ -1365,6 +1374,7 @@ void sb_bridge_stop(SBBridge *b) {
     pc_vocal_free(&b->vocal);
     pc_monosur_free(&b->mono);
     hp_free(b->hp);
+    pc_xtc_free(&b->xtc);
     b->hp = NULL;
     swr_free(&b->swr);
     swr_free(&b->remix);

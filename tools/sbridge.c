@@ -146,7 +146,7 @@ int main(int argc, char **argv) {
     float pregain = 0, vocal = 0;
     int vocal_duck = 1;
     int mono_mode = 0, mono_amt = 50, mono_small = 0;
-    SBHeadphones hp = { .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    SBHeadphones hp = { .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1, .spk_span = 60, .spk_pct = 80 };
     const char *brir = NULL;
     int loud_toggle_ms = 0;
     PCLoudness loud = { .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
@@ -164,6 +164,8 @@ int main(int argc, char **argv) {
         }
         else if (!strcmp(argv[i], "--brir") && i + 1 < argc) brir = argv[++i];
         else if (!strcmp(argv[i], "--hp-bypass")) hp.bypass = 1;   // headphones without the virtual surround
+        else if (!strcmp(argv[i], "--speakers") && i + 1 < argc)   // SPAN[,PCT[,ROOMPCT]]: virtual surround speakers (codec 3)
+            { cfg.codec = SB_CODEC_HEADPHONES; hp.speakers = 1; sscanf(argv[++i], "%d,%d,%d", &hp.spk_span, &hp.spk_pct, &hp.room_pct); }
         else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,SMALL]]: 0 off, 1 auto, 2 always
             sscanf(argv[++i], "%d,%d,%d", &mono_mode, &mono_amt, &mono_small);
         else if (!strcmp(argv[i], "--bitrate") && i + 1 < argc) cfg.ac3_bitrate_kbps = cfg.dts_bitrate_kbps = atoi(argv[++i]);

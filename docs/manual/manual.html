@@ -101,7 +101,7 @@
     <h1>Surround Bridge</h1>
     <div class="sub">Everything your PC plays, sent to your amp as real surround sound</div>
   </div>
-  <div class="meta">User manual · Windows 1.6.1 · December 2026<br>
+  <div class="meta">User manual · Windows 1.8.0 · December 2026<br>
     Also covers the Mac version (macOS 14 or later) where it differs.</div>
 
   <div class="contents">
@@ -446,7 +446,8 @@
   not to: it works over optical and through TVs, and every surround decoder plays it. Choose
   <b>Multichannel PCM</b> if your computer is connected straight to an AV receiver by HDMI: it's
   uncompressed and has the least delay. <b>DTS</b> is there for amps that prefer it (some TVs don't pass DTS through).
-  <b>Headphones (virtual surround)</b> (Windows 1.7 / Mac 1.6) is for listening on headphones: see below.</p></div>
+  <b>Headphones (virtual surround)</b> (Windows 1.7 / Mac 1.6) is for listening on headphones, and <b>Virtual surround
+  speakers</b> (Windows 1.8 / Mac 1.7) for surround from two ordinary speakers: see below.</p></div>
 
   <h2>Headphones (virtual surround)</h2>
   <p>Choose <b>Headphones (virtual surround)</b> as the <b>Format</b>, then your headphones as the <b>Output</b>: with this format
@@ -468,6 +469,28 @@
   </ul>
   <p>The meters still show the speaker channels, and the delay shown in the menu includes the virtualiser's (about 21&nbsp;ms
     with a BRIR, none with the modelled room).</p>
+
+  <h2>Virtual surround speakers</h2>
+  <p>(Windows 1.8 / Mac 1.7.) Choose <b>Virtual surround speakers</b> as the <b>Format</b>, then the output your stereo speakers
+    are on as the <b>Output</b> (every output is listed, as for headphones). The sound is first made for headphones, as above,
+    always with the modelled room (a BRIR isn't used here, as your own room is already a room). With speakers, though, each ear
+    also hears the other speaker, which undoes the effect, so each speaker also plays an inverted, slightly delayed copy of the
+    other that cancels it at the far ear (crosstalk cancellation, as in Dolby Virtual Speaker and similar systems). The surrounds
+    then seem to come from beside you and partly behind, rather than only from between the speakers. A Virtual surround
+    speakers section appears under the format:</p>
+  <ul>
+    <li><b>Virtual surround</b>: untick it to hear a plain stereo mix of the same sound, to compare.</li>
+    <li><b>Speaker angle</b>: the angle the two speakers make as seen from your seat, 20 to 120°. 60° is the usual stereo
+      triangle (the speakers as far apart as you are from each of them). To work it out, enter how far apart the speakers are
+      and how far you sit from them (both in metres or both in feet) and press <b>Work out the angle</b>: 2&nbsp;m apart at
+      2&nbsp;m gives 53°, and so does 1&nbsp;m apart at 1&nbsp;m (desktop speakers).</li>
+    <li><b>Strength</b>: how much of the crosstalk is cancelled (80% to start). More is wider and more surrounding, but colours
+      the sound more and makes the seat more critical; 0% plays the headphone sound as it is.</li>
+    <li><b>Room level</b>: the virtual room's reverb (20% to start). Your real room adds its own, so keep it low.</li>
+  </ul>
+  <div class="tip"><p><span class="label">Where to sit</span>It works for one person, centred between the speakers and facing
+    them: moving more than a hand's width to one side, or turning your head, weakens it. Speakers close to walls or a bare,
+    echoey room weaken it too. Bass (below about 200&nbsp;Hz) and sound in the centre, such as dialogue, are left as they are.</p></div>
 
 </section>
 

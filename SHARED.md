@@ -32,6 +32,8 @@ github.com/willpaulsmith-maker/iso226-loudness-eq.
 ## Vocal enhancement (2026-12-17)
 
 `core/pc_vocal.c/.h` = Surround Player's `Sources/PlayerCore/pc_vocal.c/.h` (1.9.2), unchanged.
+`core/pc_xtc.c/.h` = Surround Player's `Sources/PlayerCore/pc_xtc.c/.h` (1.13.0), unchanged: crosstalk cancellation for
+virtual surround speakers.
 
 ## Fixes made here first (to carry over)
 

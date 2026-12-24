@@ -81,7 +81,7 @@
                     </Border>
 
                     <!-- headphones (1.7.0): the virtual room, while Format is Headphones -->
-                    <StackPanel Visibility="{Binding IsHeadphones, Converter={StaticResource Vis}}">
+                    <StackPanel Visibility="{Binding IsHeadphonesOnly, Converter={StaticResource Vis}}">
                         <TextBlock Text="Headphones" Style="{StaticResource HeaderText}" />
                         <Border Style="{StaticResource Section}">
                             <Grid>
@@ -124,6 +124,48 @@
                                 <TextBlock Grid.Row="4" Grid.Column="2" Margin="0,10,0,0" Text="{Binding HpBassLabel}" Style="{StaticResource ValueText}" />
                                 <TextBlock Grid.Row="5" Grid.ColumnSpan="3" Style="{StaticResource CaptionText}" Margin="0,10,0,0"
                                            Text="Surround through headphones: each speaker of the 5.1 (from the upmix, or from apps that output 5.1 or 7.1) is placed around you, the way the Headphone Virtualiser app does it. Choose your headphones as the Output above. With the upmix off, stereo plays as two speakers in front of you. A BRIR file is a measurement of real speakers in a real room (HeSuVi 14-channel WAV, Impulcifer, or a 4-channel stereo pair)." />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- virtual surround speakers (1.8.0): while Format is Virtual surround speakers -->
+                    <StackPanel Visibility="{Binding IsSpeakers, Converter={StaticResource Vis}}">
+                        <TextBlock Text="Virtual surround speakers" Style="{StaticResource HeaderText}" />
+                        <Border Style="{StaticResource Section}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="92" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <CheckBox Grid.ColumnSpan="3" VerticalAlignment="Top" IsChecked="{Binding HpVirtual}" Content="Virtual surround"
+                                          ToolTip="Untick for a plain stereo mix of the same sound, to compare." />
+                                <TextBlock Grid.Row="1" Text="Speaker angle" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,14,0,0" />
+                                <Slider Grid.Row="1" Grid.Column="1" Margin="0,14,0,0" Minimum="20" Maximum="120" TickFrequency="1" SmallChange="1" LargeChange="5"
+                                        IsSnapToTickEnabled="True" Value="{Binding SpkSpan}" IsEnabled="{Binding HpVirtual}"
+                                        AutomationProperties.Name="Angle between the speakers" />
+                                <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,14,0,0" Text="{Binding SpkSpanLabel}" Style="{StaticResource ValueText}" />
+                                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="Apart" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                    <TextBox Width="52" Margin="6,0,12,0" Text="{Binding SpkSpacing, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Speakers apart" />
+                                    <TextBlock Text="You from them" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+                                    <TextBox Width="52" Margin="6,0,12,0" Text="{Binding SpkDistance, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Your distance" />
+                                    <Button Content="Work out the angle" Click="SpkAngle_Click" Padding="10,4" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="3" Text="Strength" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,10,0,0" />
+                                <Slider Grid.Row="3" Grid.Column="1" Margin="0,10,0,0" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                        IsSnapToTickEnabled="True" Value="{Binding SpkStrength}" IsEnabled="{Binding HpVirtual}" AutomationProperties.Name="Strength" />
+                                <TextBlock Grid.Row="3" Grid.Column="2" Margin="0,10,0,0" Text="{Binding SpkStrengthLabel}" Style="{StaticResource ValueText}" />
+                                <TextBlock Grid.Row="4" Text="Room level" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,10,0,0" />
+                                <Slider Grid.Row="4" Grid.Column="1" Margin="0,10,0,0" Minimum="0" Maximum="100" TickFrequency="5" SmallChange="5" LargeChange="10"
+                                        IsSnapToTickEnabled="True" Value="{Binding SpkRoomPct}" IsEnabled="{Binding HpVirtual}" AutomationProperties.Name="Room level" />
+                                <TextBlock Grid.Row="4" Grid.Column="2" Margin="0,10,0,0" Text="{Binding SpkRoomLabel}" Style="{StaticResource ValueText}" />
+                                <TextBlock Grid.Row="5" Grid.ColumnSpan="3" Style="{StaticResource CaptionText}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                           Text="Surround from two ordinary speakers: the sound is made for headphones (each speaker of the 5.1 placed around you), then each speaker also plays a cancelling copy of the other, so your left ear hears mainly the left speaker and your right ear the right one. Sit centred between the speakers and face them. Set the angle the speakers make from your seat (enter their spacing and your distance, both in metres or both in feet, and press Work out the angle). More strength is wider but colours the sound more. Bass and the centre are left as they are. Choose your speakers' output as the Output above." />
                             </Grid>
                         </Border>
                     </StackPanel>

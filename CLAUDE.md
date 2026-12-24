@@ -73,6 +73,13 @@ docs/PLAN.md the roadmap.
   BlackHole (`RefreshDevices` / `refreshDevices`, re-run when the codec changes); the others still need HDMI or a compressed format.
   Win 1.7.2 / Mac 1.6.2: `SBHeadphones.bypass` (appended) -> `HPSettings.virt = 0` (standard downmix, no delay); `HpVirtual` /
   `hpVirtual`, tick box at the top of the Headphones section; `sbridge --hp-bypass`; regress "virtual surround off".
+- **Virtual surround speakers (2026-12-24; Win 1.8.0 / Mac 1.7.0), from Surround Player 1.13.0:** `core/pc_xtc.c/.h` identical
+  to the Player's (design at the top of the .h). `SBHeadphones` appended `speakers`, `spk_span`, `spk_pct`; `hp_update` makes
+  `b->xtc` (48 kHz) and sets it, `hp_write` runs `pc_xtc_process` on the binaural pair; speakers force the modelled room and bass 0.
+  Apps: codec 4 = SB_CODEC_HEADPHONES + speakers (Windows `IsSpeakers` / `IsHeadphonesOnly`, keys `spkSpan` 60, `spkStrength` 80,
+  `spkRoomPct` 20, `SpanFromDistances`; Mac `isHeadphones`, `spk*` UserDefaults, `SpeakerAngleHelper`). `sbridge --speakers
+  SPAN[,PCT[,ROOMPCT]]`; regress "Virtual surround speakers" (the Player's block). make_manual.ps1 writes the csproj version onto
+  the cover. Not heard by ear.
 - **Pre-gain (2026-12-15; Bridge Win 1.5.1 / Mac 1.4.1):** `sb_bridge_set_pregain(b, db)` (-12..0, live): the input chunk
   is turned down in the worker right after `update_peaks` (so the In meters show the level before it) and before swr, ramped
   linearly across the chunk (`apply_pregain`, `pre_mdb` atomic, `pre_now`). Apps keep it with the loudness settings

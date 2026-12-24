@@ -120,6 +120,11 @@ typedef struct {
     float bass_db;   // -12..+12: a low shelf at 100 Hz
     int brir_eq;     // BRIR: equalise so a centred sound is flat (off for sets already made for headphones)
     int bypass;      // 1: no virtual surround: a plain stereo mix (centre and surrounds at -3 dB), to compare (Win 1.7.2 / Mac 1.6.2)
+    // Virtual surround speakers (Win 1.8.0 / Mac 1.7.0): the same binaural mix on two loudspeakers, with crosstalk
+    // cancellation (pc_xtc.h, Surround Player's) so each ear hears mainly its own side. Always the modelled room. Live.
+    int speakers;    // 1: loudspeakers instead of headphones
+    int spk_span;    // 20..120: the angle between the speakers as seen from the seat (60 = an equilateral triangle)
+    int spk_pct;     // 0..100: the cancellation's strength
 } SBHeadphones;
 PC_API void sb_bridge_set_headphones(SBBridge *b, const SBHeadphones *h);
 // A BRIR set (HeSuVi 14-channel WAV, Impulcifer, a 4-channel stereo pair; any rate). NULL or "" clears it. 0 on success,

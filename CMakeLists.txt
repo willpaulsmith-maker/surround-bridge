@@ -51,6 +51,7 @@ set(CORE_SRCS
     "${CORE}/pc_loudness.c"
     "${CORE}/pc_vocal.c"
     "${CORE}/pc_monosur.c"
+    "${CORE}/pc_xtc.c"
     "${CORE}/hp/hp_virt.c"
     "${CORE}/hp/hp_brir.c"
     "${CORE}/hp/hp_upmix.c"

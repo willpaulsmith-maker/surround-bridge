@@ -57,6 +57,8 @@ public partial class SettingsWindow : Window
 
     private void BrirClear_Click(object sender, RoutedEventArgs e) => model.SetBrirFile(null);
 
+    private void SpkAngle_Click(object sender, RoutedEventArgs e) => model.SpanFromDistances();
+
     private void Cable_Click(object sender, RoutedEventArgs e)
     {
         if (model.VirtualDeviceUid != null || CableSetup.Shared.Phase == CablePhase.Failed) CableSetup.OpenWebsite();

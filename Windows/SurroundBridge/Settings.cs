@@ -30,6 +30,10 @@ public sealed class Settings
     public string hpBrirPath { get; set; } = "";
     public bool hpBrirEq { get; set; } = true;
     public bool hpVirtual { get; set; } = true;     // 1.7.2: off = a plain stereo mix (to compare)
+    // virtual surround speakers (codec 4, 1.8.0)
+    public int spkSpan { get; set; } = 60;          // degrees between the speakers, seen from the seat (20..120)
+    public int spkStrength { get; set; } = 80;      // crosstalk cancellation 0..100
+    public int spkRoomPct { get; set; } = 20;       // the modelled room's level (the real room adds its own)
     // the default outputs before the bridge switched them to the cable (restored when it's off,
     // or at the next launch after a crash)
     public string? restoreOutputUID { get; set; }

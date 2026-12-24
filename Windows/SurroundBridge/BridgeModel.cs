@@ -121,14 +121,17 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public int Codec
     {
         get => s.codec;
-        set { if (s.codec == value) return; s.codec = value; s.Save(); Changed(); Changed(nameof(IsDts)); Changed(nameof(IsAc3)); Changed(nameof(IsPcm)); Changed(nameof(HasBitrate)); Changed(nameof(IsHeadphones)); RefreshDevices(); RestartIfOn(); }
+        set { if (s.codec == value) return; s.codec = value; s.Save(); Changed(); Changed(nameof(IsDts)); Changed(nameof(IsAc3)); Changed(nameof(IsPcm)); Changed(nameof(HasBitrate)); Changed(nameof(IsHeadphones)); Changed(nameof(IsSpeakers)); Changed(nameof(IsHeadphonesOnly)); PushHeadphones(); RefreshDevices(); RestartIfOn(); }
     }
     public bool IsDts => s.codec == 1;
     public bool IsAc3 => s.codec == 0;
     public bool IsPcm => s.codec == 2;
-    public bool IsHeadphones => s.codec == 3;
+    /// Headphones (3) or virtual surround speakers (4, Win 1.8.0): both are the bridge's headphones mode (SB_CODEC_HEADPHONES).
+    public bool IsHeadphones => s.codec is 3 or 4;
+    public bool IsSpeakers => s.codec == 4;
+    public bool IsHeadphonesOnly => s.codec == 3;
     public bool HasBitrate => !IsPcm && !IsHeadphones;
-    private string CodecName => IsHeadphones ? "Headphones" : IsPcm ? "PCM" : IsDts ? "DTS" : "Dolby Digital";
+    private string CodecName => IsSpeakers ? "Virtual speakers" : IsHeadphones ? "Headphones" : IsPcm ? "PCM" : IsDts ? "DTS" : "Dolby Digital";
 
     // mono to surround (1.7.0)
     public int MonoMode { get => s.monoMode; set { var v = Math.Clamp(value, 0, 2); if (v == s.monoMode) return; s.monoMode = v; s.Save(); Changed(); Changed(nameof(MonoOn)); PushLoudness(); } }
@@ -147,6 +150,21 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public bool HpBrirEq { get => s.hpBrirEq; set { if (value == s.hpBrirEq) return; s.hpBrirEq = value; HpChanged(); } }
     /// Virtual surround on (the default) or off: a plain stereo mix, to compare.
     public bool HpVirtual { get => s.hpVirtual; set { if (value == s.hpVirtual) return; s.hpVirtual = value; HpChanged(); } }
+    // virtual surround speakers (codec 4, Win 1.8.0)
+    public double SpkSpan { get => s.spkSpan; set { var v = Math.Clamp((int)Math.Round(value), 20, 120); if (v == s.spkSpan) return; s.spkSpan = v; HpChanged(); } }
+    public string SpkSpanLabel => s.spkSpan == 60 ? "60° (triangle)" : $"{s.spkSpan}°";
+    public double SpkStrength { get => s.spkStrength; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); if (v == s.spkStrength) return; s.spkStrength = v; HpChanged(); } }
+    public string SpkStrengthLabel => s.spkStrength < 1 ? "None" : $"{s.spkStrength} %";
+    public double SpkRoomPct { get => s.spkRoomPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); if (v == s.spkRoomPct) return; s.spkRoomPct = v; HpChanged(); } }
+    public string SpkRoomLabel => s.spkRoomPct < 1 ? "Head only" : $"{s.spkRoomPct} %";
+    public double SpkSpacing { get; set; } = 2;
+    public double SpkDistance { get; set; } = 2;
+    /// The speakers' angle from their spacing and the listening distance (same unit).
+    public void SpanFromDistances()
+    {
+        if (SpkDistance <= 0 || SpkSpacing <= 0) return;
+        SpkSpan = 2 * Math.Atan(SpkSpacing / 2 / SpkDistance) * 180 / Math.PI;
+    }
     public bool HpModelled => s.hpModel == 0;
     public bool HpUsesBrir => s.hpModel == 1;
     public bool HpHasBrir => s.hpBrirPath.Length > 0;
@@ -168,14 +186,18 @@ public sealed class BridgeModel : INotifyPropertyChanged
     {
         s.Save();
         foreach (var n in new[] { nameof(HpModel), nameof(HpRoom), nameof(HpRoomPct), nameof(HpRoomPctLabel), nameof(HpBassDb), nameof(HpBassLabel),
-                                  nameof(HpBrirEq), nameof(HpVirtual), nameof(HpModelled), nameof(HpUsesBrir), nameof(HpHasBrir), nameof(HpBrirText) })
+                                  nameof(HpBrirEq), nameof(HpVirtual), nameof(HpModelled), nameof(HpUsesBrir), nameof(HpHasBrir), nameof(HpBrirText),
+                                  nameof(SpkSpan), nameof(SpkSpanLabel), nameof(SpkStrength), nameof(SpkStrengthLabel), nameof(SpkRoomPct), nameof(SpkRoomLabel) })
             Changed(n);
         PushHeadphones();
     }
 
     private void PushHeadphones()
     {
-        var h = new Native.SBHeadphones { model = s.hpModel, room = s.hpRoom, room_pct = s.hpRoomPct, bass_db = (float)s.hpBassDb, brir_eq = s.hpBrirEq ? 1 : 0, bypass = s.hpVirtual ? 0 : 1 };
+        bool spk = IsSpeakers;
+        var h = new Native.SBHeadphones { model = spk ? 0 : s.hpModel, room = s.hpRoom, room_pct = spk ? s.spkRoomPct : s.hpRoomPct,
+                                          bass_db = spk ? 0 : (float)s.hpBassDb, brir_eq = s.hpBrirEq ? 1 : 0, bypass = s.hpVirtual ? 0 : 1,
+                                          speakers = spk ? 1 : 0, spk_span = s.spkSpan, spk_pct = s.spkStrength };
         var b = bridge;
         queue.Post(() => Native.sb_bridge_set_headphones(b, ref h));
     }

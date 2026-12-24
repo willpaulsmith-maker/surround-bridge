@@ -40,8 +40,11 @@ struct GeneralSettings: View {
                     Text("DTS").tag(1)
                     Text("Multichannel PCM").tag(2)
                     Text("Headphones (virtual surround)").tag(3)
+                    Text("Virtual surround speakers (two speakers)").tag(4)
                 }
-                if model.codec == 3 {
+                if model.codec == 4 {
+                    note("Surround from two ordinary speakers: the headphone sound, with each speaker also playing a cancelling copy of the other, so each ear hears mainly its own speaker. Sit centred between the speakers and face them. Choose your speakers' output as the Output above, set to 48,000 Hz in Audio MIDI Setup.")
+                } else if model.codec == 3 {
                     note("Surround through headphones: each speaker of the 5.1 (from the upmix, or from apps that output 5.1 or 7.1) is placed around you, the way the Headphone Virtualiser app does it. Choose your headphones as the Output above, set to 48,000 Hz in Audio MIDI Setup.")
                 } else if model.codec == 2 {
                     note("Uncompressed 5.1, for an AV receiver connected to the Mac by HDMI: the best quality and less delay. Optical (S/PDIF) can't carry it, so for a TV that passes sound on to an amp over optical, use Dolby Digital.")
@@ -95,6 +98,27 @@ struct GeneralSettings: View {
                     }
                     note("A BRIR file is a measurement of real speakers in a real room (HeSuVi 14-channel WAV, Impulcifer, or a 4-channel stereo pair). With the upmix off, stereo plays as two speakers in front of you.")
                 } header: { Text("Headphones") }
+            }
+
+            if model.codec == 4 {
+                Section {
+                    Toggle("Virtual surround", isOn: $model.hpVirtual)
+                        .help("Untick for a plain stereo mix of the same sound, to compare.")
+                    HStack {
+                        Slider(value: $model.spkSpan, in: 20...120, step: 1) { Text("Speaker angle") }
+                        Text(Int(model.spkSpan) == 60 ? "60° (triangle)" : "\(Int(model.spkSpan))°").monospacedDigit().frame(width: 104, alignment: .trailing)
+                    }
+                    SpeakerAngleHelper(span: $model.spkSpan)
+                    HStack {
+                        Slider(value: $model.spkStrength, in: 0...100, step: 5) { Text("Strength") }
+                        Text(model.spkStrength < 1 ? "None" : "\(Int(model.spkStrength)) %").monospacedDigit().frame(width: 104, alignment: .trailing)
+                    }
+                    HStack {
+                        Slider(value: $model.spkRoomPct, in: 0...100, step: 5) { Text("Room level") }
+                        Text(model.spkRoomPct < 1 ? "Head only" : "\(Int(model.spkRoomPct)) %").monospacedDigit().frame(width: 104, alignment: .trailing)
+                    }
+                    note("Speaker angle: the angle the two speakers make as seen from your seat (60° is the usual stereo triangle). More strength is wider but colours the sound more. Bass and the centre are left as they are; your own room adds its echo, so the virtual room is kept low.")
+                } header: { Text("Virtual surround speakers") }
             }
 
             Section {
@@ -409,6 +433,26 @@ struct AboutView: View {
             Button("Uninstall", role: .destructive) { Uninstaller.run(removeBlackHole: removeBlackHole) }
         } message: {
             Text(removeBlackHole ? "Removes the app, its audio device and BlackHole 2ch. macOS asks for your password." : "Removes the app and its audio device. macOS asks for your password.")
+        }
+    }
+}
+
+
+/// Works out the speakers' angle from their spacing and your distance (both in the same unit).
+struct SpeakerAngleHelper: View {
+    @Binding var span: Double
+    @State private var apart = 2.0
+    @State private var away = 2.0
+    var body: some View {
+        HStack {
+            Text("Apart")
+            TextField("", value: $apart, format: .number).frame(width: 52)
+            Text("You from them")
+            TextField("", value: $away, format: .number).frame(width: 52)
+            Button("Work out the angle") {
+                guard apart > 0, away > 0 else { return }
+                span = min(120, max(20, (2 * atan(apart / 2 / away) * 180 / .pi).rounded()))
+            }
         }
     }
 }

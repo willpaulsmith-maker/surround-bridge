@@ -57,7 +57,7 @@ public partial class FlyoutWindow : Window
                 noticeAction = OpenSoundPanel;
                 break;
             case BridgeState.Failed when model.IsHeadphones:
-                text = "It couldn't open the headphones" + (model.FailureDetail.Length > 0 ? $" ({model.FailureDetail})" : "") +
+                text = (model.IsSpeakers ? "It couldn't open your speakers' output" : "It couldn't open the headphones") + (model.FailureDetail.Length > 0 ? $" ({model.FailureDetail})" : "") +
                        ". Check that they are connected and chosen as the Output (for Bluetooth, the stereo \"Headphones\" " +
                        "entry, not \"Headset\" or \"Hands-Free\"), then turn it off and on again.";
                 break;

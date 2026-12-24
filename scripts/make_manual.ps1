@@ -42,7 +42,15 @@ foreach ($n in "flyout-meters-51", "flyout-meters-stereo-in-51") {
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
         Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $edge) { throw "Microsoft Edge not found" }
-$url = "file:///" + ((Join-Path $manual "manual.html") -replace "\\", "/")
+# the cover names the app's version (SurroundBridge.csproj)
+$html = Join-Path $manual "manual.html"
+$ver = ([xml](Get-Content (Join-Path $root "Windows\SurroundBridge\SurroundBridge.csproj"))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+if ($ver) {
+    $text = [IO.File]::ReadAllText($html)
+    $new = [regex]::Replace($text, 'User manual (\S+) Windows [0-9.]+', ('User manual ${1} Windows ' + $ver))
+    if ($new -ne $text) { [IO.File]::WriteAllText($html, $new, (New-Object Text.UTF8Encoding $false)) }
+}
+$url = "file:///" + ($html -replace "\\", "/")
 $profileDir = Join-Path $env:TEMP ("sb-manual-edge-" + [guid]::NewGuid().ToString("N"))
 $p = Start-Process $edge -ArgumentList "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--user-data-dir=$profileDir",
                                        "--print-to-pdf=$pdf", $url -PassThru -Wait

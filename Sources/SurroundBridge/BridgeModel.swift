@@ -50,7 +50,7 @@ final class BridgeModel: ObservableObject {
     }
     /// 0 Dolby Digital, 1 DTS, 2 multichannel PCM (HDMI receivers), 3 headphones (Mac 1.6.0; SB_CODEC_*)
     @Published var codec: Int = defaults.object(forKey: "codec") as? Int ?? 0 {
-        didSet { d.set(codec, forKey: "codec"); if codec != oldValue { refreshDevices(); restartIfOn() } }
+        didSet { d.set(codec, forKey: "codec"); if codec != oldValue { pushHeadphones(); refreshDevices(); restartIfOn() } }
     }
     // mono to surround (Mac 1.6.0, as Surround Player's): 0 off, 1 auto, 2 always; the room's level; 0 room, 1 small room
     @Published var monoMode: Int = defaults.object(forKey: "monoMode") as? Int ?? 1 {
@@ -69,6 +69,11 @@ final class BridgeModel: ObservableObject {
     @Published var hpBassDb: Double = defaults.object(forKey: "hpBassDb") as? Double ?? 0 { didSet { d.set(hpBassDb, forKey: "hpBassDb"); pushHeadphones() } }
     @Published var hpBrirEq: Bool = defaults.object(forKey: "hpBrirEq") as? Bool ?? true { didSet { d.set(hpBrirEq, forKey: "hpBrirEq"); pushHeadphones() } }
     /// Virtual surround on (default) or off: a plain stereo mix, to compare (Mac 1.6.2)
+    // virtual surround speakers (codec 4, Mac 1.7.0): headphones mode with crosstalk cancellation for two speakers
+    var isHeadphones: Bool { codec == 3 || codec == 4 }
+    @Published var spkSpan: Double = defaults.object(forKey: "spkSpan") as? Double ?? 60 { didSet { d.set(spkSpan, forKey: "spkSpan"); pushHeadphones() } }
+    @Published var spkStrength: Double = defaults.object(forKey: "spkStrength") as? Double ?? 80 { didSet { d.set(spkStrength, forKey: "spkStrength"); pushHeadphones() } }
+    @Published var spkRoomPct: Double = defaults.object(forKey: "spkRoomPct") as? Double ?? 20 { didSet { d.set(spkRoomPct, forKey: "spkRoomPct"); pushHeadphones() } }
     @Published var hpVirtual: Bool = defaults.object(forKey: "hpVirtual") as? Bool ?? true { didSet { d.set(hpVirtual, forKey: "hpVirtual"); pushHeadphones() } }
     @Published var hpBrirPath: String = defaults.string(forKey: "hpBrirPath") ?? "" { didSet { d.set(hpBrirPath, forKey: "hpBrirPath") } }
     /// "", "loaded", or why the BRIR file was refused
@@ -82,8 +87,11 @@ final class BridgeModel: ObservableObject {
     }
 
     private func pushHeadphones() {
-        var h = SBHeadphones(model: Int32(hpModel), room: Int32(hpRoom), room_pct: Int32(hpRoomPct.rounded()),
-                             bass_db: Float(hpBassDb), brir_eq: hpBrirEq ? 1 : 0, bypass: hpVirtual ? 0 : 1)
+        let spk = codec == 4
+        var h = SBHeadphones(model: spk ? 0 : Int32(hpModel), room: Int32(hpRoom),
+                             room_pct: Int32((spk ? spkRoomPct : hpRoomPct).rounded()),
+                             bass_db: spk ? 0 : Float(hpBassDb), brir_eq: hpBrirEq ? 1 : 0, bypass: hpVirtual ? 0 : 1,
+                             speakers: spk ? 1 : 0, spk_span: Int32(spkSpan.rounded()), spk_pct: Int32(spkStrength.rounded()))
         let bridge = self.bridge
         queue.async { sb_bridge_set_headphones(bridge, &h) }
     }
@@ -200,7 +208,7 @@ final class BridgeModel: ObservableObject {
         case .off: return "Off"
         case .starting: return "Starting…"
         case .running:
-            let codecName = codec == 3 ? "Headphones" : codec == 2 ? "PCM" : codec == 1 ? "DTS" : "Dolby Digital"
+            let codecName = codec == 4 ? "Virtual speakers" : codec == 3 ? "Headphones" : codec == 2 ? "PCM" : codec == 1 ? "DTS" : "Dolby Digital"
             let oc = Int(status.out_channels)   // what goes out now (0: an older core)
             let lay = oc >= 8 ? "7.1" : oc >= 6 ? "5.1" : oc > 0 ? "stereo"
                 : upmix.enabled ? "5.1" : (status.channels >= 6 ? "5.1" : "stereo")
@@ -224,7 +232,7 @@ final class BridgeModel: ObservableObject {
         let n = Int(sb_list_outputs(&raw, 64))
         // Dolby Digital, DTS and multichannel PCM need an HDMI / digital output; headphones (Mac 1.6.1) can use any output
         // (Bluetooth, USB, the headphone socket) except our own virtual device / BlackHole, which would feed back into itself
-        let hp = codec == 3
+        let hp = isHeadphones
         outputs = raw.prefix(n).filter {
             if hp {
                 let name = cString($0.name), uid = cString($0.uid)
@@ -295,7 +303,7 @@ final class BridgeModel: ObservableObject {
         state = .starting
         generation += 1
         let gen = generation
-        let codec = Int32(self.codec == 3 ? SB_CODEC_HEADPHONES : self.codec == 2 ? SB_CODEC_PCM : self.codec == 1 ? SB_CODEC_DTS : SB_CODEC_AC3)
+        let codec = Int32(self.isHeadphones ? SB_CODEC_HEADPHONES : self.codec == 2 ? SB_CODEC_PCM : self.codec == 1 ? SB_CODEC_DTS : SB_CODEC_AC3)
         let ac3 = Int32(ac3Bitrate), dts = Int32(dtsBitrate)
         let bridge = self.bridge
         queue.async {

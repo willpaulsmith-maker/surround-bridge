@@ -121,7 +121,7 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public int Codec
     {
         get => s.codec;
-        set { if (s.codec == value) return; s.codec = value; s.Save(); Changed(); Changed(nameof(IsDts)); Changed(nameof(IsAc3)); Changed(nameof(IsPcm)); Changed(nameof(HasBitrate)); Changed(nameof(IsHeadphones)); RestartIfOn(); }
+        set { if (s.codec == value) return; s.codec = value; s.Save(); Changed(); Changed(nameof(IsDts)); Changed(nameof(IsAc3)); Changed(nameof(IsPcm)); Changed(nameof(HasBitrate)); Changed(nameof(IsHeadphones)); RefreshDevices(); RestartIfOn(); }
     }
     public bool IsDts => s.codec == 1;
     public bool IsAc3 => s.codec == 0;
@@ -495,7 +495,10 @@ public sealed class BridgeModel : INotifyPropertyChanged
     {
         var outs = Native.Outputs();
         cableRenderUid = outs.FirstOrDefault(o => o.Name.Contains(VirtualOutputName, StringComparison.OrdinalIgnoreCase))?.Uid;
-        Outputs = outs.Where(o => o.IsHdmi || o.HasBitstream).Select(o => new OutputDevice(o.Uid, o.Name, o.IsHdmi)).ToArray();
+        // Dolby Digital, DTS and multichannel PCM need an HDMI / digital output; headphones (1.7.1) can use any output
+        // (Bluetooth, USB, the headphone socket), except the cable's own playback side, which would feed back into itself
+        Outputs = outs.Where(o => IsHeadphones ? !o.Name.Contains(VirtualOutputName, StringComparison.OrdinalIgnoreCase) : o.IsHdmi || o.HasBitstream)
+                      .Select(o => new OutputDevice(o.Uid, o.Name, o.IsHdmi)).ToArray();
         VirtualDeviceUid = Native.Inputs().FirstOrDefault(i => i.Name.Contains(VirtualInputName, StringComparison.OrdinalIgnoreCase))?.Uid;
         // first run: pick the only (or first) digital output
         if (s.outputUID.Length == 0 && Outputs.Length > 0)

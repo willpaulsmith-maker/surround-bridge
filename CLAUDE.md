@@ -69,6 +69,8 @@ docs/PLAN.md the roadmap.
   `hp*`), `BridgeModel` (Mono*/Hp* props, `PushHeadphones`, `SetBrirFile`, `InitHeadphones`), SettingsWindow General ▸
   Headphones (while Format is Headphones) and Upmix ▸ Mono recordings; Mac `BridgeModel` (same keys in UserDefaults),
   SettingsView sections. `small` and `near` are Windows header macros: don't use them as names. Not heard by ear.
+  Win 1.7.1 / Mac 1.6.1: with codec 3 the Output list is every render device except the cable's playback side / our device /
+  BlackHole (`RefreshDevices` / `refreshDevices`, re-run when the codec changes); the others still need HDMI or a compressed format.
 - **Pre-gain (2026-12-15; Bridge Win 1.5.1 / Mac 1.4.1):** `sb_bridge_set_pregain(b, db)` (-12..0, live): the input chunk
   is turned down in the worker right after `update_peaks` (so the In meters show the level before it) and before swr, ramped
   linearly across the chunk (`apply_pregain`, `pre_mdb` atomic, `pre_now`). Apps keep it with the loudness settings

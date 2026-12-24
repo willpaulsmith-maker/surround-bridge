@@ -50,7 +50,7 @@ final class BridgeModel: ObservableObject {
     }
     /// 0 Dolby Digital, 1 DTS, 2 multichannel PCM (HDMI receivers), 3 headphones (Mac 1.6.0; SB_CODEC_*)
     @Published var codec: Int = defaults.object(forKey: "codec") as? Int ?? 0 {
-        didSet { d.set(codec, forKey: "codec"); if codec != oldValue { restartIfOn() } }
+        didSet { d.set(codec, forKey: "codec"); if codec != oldValue { refreshDevices(); restartIfOn() } }
     }
     // mono to surround (Mac 1.6.0, as Surround Player's): 0 off, 1 auto, 2 always; the room's level; 0 room, 1 small room
     @Published var monoMode: Int = defaults.object(forKey: "monoMode") as? Int ?? 1 {
@@ -220,7 +220,17 @@ final class BridgeModel: ObservableObject {
     private func refreshDevices() {
         var raw = [PCDevice](repeating: PCDevice(), count: 64)
         let n = Int(sb_list_outputs(&raw, 64))
-        outputs = raw.prefix(n).filter { ($0.is_hdmi != 0 || $0.has_compressed_formats != 0) }
+        // Dolby Digital, DTS and multichannel PCM need an HDMI / digital output; headphones (Mac 1.6.1) can use any output
+        // (Bluetooth, USB, the headphone socket) except our own virtual device / BlackHole, which would feed back into itself
+        let hp = codec == 3
+        outputs = raw.prefix(n).filter {
+            if hp {
+                let name = cString($0.name), uid = cString($0.uid)
+                return uid != BlackHoleSetup.ownDeviceUID && !name.localizedCaseInsensitiveContains("BlackHole")
+                    && name != "Surround Bridge"
+            }
+            return $0.is_hdmi != 0 || $0.has_compressed_formats != 0
+        }
             .map { OutputDevice(uid: cString($0.uid), name: cString($0.name), isHDMI: $0.is_hdmi != 0) }
         var ins = [PCDevice](repeating: PCDevice(), count: 64)
         let ni = Int(sb_list_inputs(&ins, 64))

@@ -1,5 +1,12 @@
 # Changelog
 
+## [Windows 1.7.1 / Mac 1.6.1] — 2026-12-24
+
+### Fixed
+- **Headphones: any output can be chosen.** The Output list only showed HDMI and digital outputs, which the other formats need,
+  so Bluetooth and USB headphones couldn't be picked. With Headphones as the Format it now lists every output (except the
+  virtual cable / device itself), and it updates as soon as the Format changes.
+
 ## [Windows 1.7.0 / Mac 1.6.0] — 2026-12-22
 
 From Surround Player 1.11 / 1.12.

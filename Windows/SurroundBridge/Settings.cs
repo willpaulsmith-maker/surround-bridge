@@ -29,6 +29,7 @@ public sealed class Settings
     public double hpBassDb { get; set; } = 0;
     public string hpBrirPath { get; set; } = "";
     public bool hpBrirEq { get; set; } = true;
+    public bool hpVirtual { get; set; } = true;     // 1.7.2: off = a plain stereo mix (to compare)
     // the default outputs before the bridge switched them to the cable (restored when it's off,
     // or at the next launch after a crash)
     public string? restoreOutputUID { get; set; }

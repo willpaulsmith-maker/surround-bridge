@@ -475,6 +475,17 @@ run "$W/hp_SR.flac" "$W/hp6.raw" --headphones 1 --brir "$W/brir3.wav" && {
     grep -q "^brir: .*3 channels" "$W/log.txt" && pass "a 3-channel file is refused as a BRIR set" || fail "bad BRIR: $(grep '^brir' "$W/log.txt")"
     hpc "refused BRIR: the modelled room instead" "$W/hp6.raw" right 48000
 }
+run "$W/hp_FC.flac" "$W/hp8.raw" --headphones 1 --brir "$W/brir14.wav" --hp-bypass && {
+    "$PY" -I - "$W/hp8.raw" <<'EOF2' && pass "virtual surround off: the centre at -3 dB in both channels, no delay" || fail "virtual surround off: not a plain downmix"
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read())
+L, R = a[0::2], a[1::2]
+pl = max(range(len(L)), key=lambda i: abs(L[i])); pr = max(range(len(R)), key=lambda i: abs(R[i]))
+ok = pl == pr == 48000 and abs(abs(L[pl]) - 0.8 * 0.7071) < 0.02 and abs(abs(R[pr]) - 0.8 * 0.7071) < 0.02
+print(pl, pr, L[pl], R[pr]); sys.exit(0 if ok else 1)
+EOF2
+}
 run "$W/ms_st.flac" "$W/hp7.raw" --headphones 0 && {
     grep -q "^output: Headphones: binaural from 5.1(side) 48 kHz (upmixed from stereo)" "$W/log.txt" && pass "headphones: stereo upmixed to 5.1 first" || fail "headphones upmix: $(grep '^output' "$W/log.txt")"
     "$PY" -I -c "import os,sys; sys.exit(0 if os.path.getsize('$W/hp7.raw') >= 8*48000*2*4*0.95 else 1)" && pass "headphones: two channels out" || fail "headphones: dump size"

@@ -145,6 +145,8 @@ public sealed class BridgeModel : INotifyPropertyChanged
     public double HpBassDb { get => s.hpBassDb; set { var v = Math.Clamp(Math.Round(value * 2) / 2, -12, 12); if (v == s.hpBassDb) return; s.hpBassDb = v; HpChanged(); } }
     public string HpBassLabel => Math.Abs(s.hpBassDb) < 0.25 ? "Flat" : $"{s.hpBassDb:+0.0;-0.0} dB";
     public bool HpBrirEq { get => s.hpBrirEq; set { if (value == s.hpBrirEq) return; s.hpBrirEq = value; HpChanged(); } }
+    /// Virtual surround on (the default) or off: a plain stereo mix, to compare.
+    public bool HpVirtual { get => s.hpVirtual; set { if (value == s.hpVirtual) return; s.hpVirtual = value; HpChanged(); } }
     public bool HpModelled => s.hpModel == 0;
     public bool HpUsesBrir => s.hpModel == 1;
     public bool HpHasBrir => s.hpBrirPath.Length > 0;
@@ -166,14 +168,14 @@ public sealed class BridgeModel : INotifyPropertyChanged
     {
         s.Save();
         foreach (var n in new[] { nameof(HpModel), nameof(HpRoom), nameof(HpRoomPct), nameof(HpRoomPctLabel), nameof(HpBassDb), nameof(HpBassLabel),
-                                  nameof(HpBrirEq), nameof(HpModelled), nameof(HpUsesBrir), nameof(HpHasBrir), nameof(HpBrirText) })
+                                  nameof(HpBrirEq), nameof(HpVirtual), nameof(HpModelled), nameof(HpUsesBrir), nameof(HpHasBrir), nameof(HpBrirText) })
             Changed(n);
         PushHeadphones();
     }
 
     private void PushHeadphones()
     {
-        var h = new Native.SBHeadphones { model = s.hpModel, room = s.hpRoom, room_pct = s.hpRoomPct, bass_db = (float)s.hpBassDb, brir_eq = s.hpBrirEq ? 1 : 0 };
+        var h = new Native.SBHeadphones { model = s.hpModel, room = s.hpRoom, room_pct = s.hpRoomPct, bass_db = (float)s.hpBassDb, brir_eq = s.hpBrirEq ? 1 : 0, bypass = s.hpVirtual ? 0 : 1 };
         var b = bridge;
         queue.Post(() => Native.sb_bridge_set_headphones(b, ref h));
     }

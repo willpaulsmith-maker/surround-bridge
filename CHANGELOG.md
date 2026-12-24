@@ -1,5 +1,11 @@
 # Changelog
 
+## [Windows 1.7.2 / Mac 1.6.2] — 2026-12-24
+
+### Added
+- **Headphones: a Virtual surround switch** (Settings ▸ General ▸ Headphones). Untick it for a plain stereo mix of the same
+  sound (centre and surrounds at -3 dB, no head or room), to compare; it switches while it plays.
+
 ## [Windows 1.7.1 / Mac 1.6.1] — 2026-12-24
 
 ### Fixed

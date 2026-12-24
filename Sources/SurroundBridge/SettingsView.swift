@@ -62,6 +62,8 @@ struct GeneralSettings: View {
 
             if model.codec == 3 {
                 Section {
+                    Toggle("Virtual surround", isOn: $model.hpVirtual)
+                        .help("Untick for a plain stereo mix of the same sound (centre and surrounds at -3 dB), to compare.")
                     Picker("Virtual room", selection: $model.hpModel) {
                         Text("Modelled room (built in)").tag(0)
                         Text("BRIR file (HeSuVi / Impulcifer)").tag(1)

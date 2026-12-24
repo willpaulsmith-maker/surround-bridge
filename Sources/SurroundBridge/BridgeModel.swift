@@ -68,6 +68,8 @@ final class BridgeModel: ObservableObject {
     @Published var hpRoomPct: Double = defaults.object(forKey: "hpRoomPct") as? Double ?? 50 { didSet { d.set(hpRoomPct, forKey: "hpRoomPct"); pushHeadphones() } }
     @Published var hpBassDb: Double = defaults.object(forKey: "hpBassDb") as? Double ?? 0 { didSet { d.set(hpBassDb, forKey: "hpBassDb"); pushHeadphones() } }
     @Published var hpBrirEq: Bool = defaults.object(forKey: "hpBrirEq") as? Bool ?? true { didSet { d.set(hpBrirEq, forKey: "hpBrirEq"); pushHeadphones() } }
+    /// Virtual surround on (default) or off: a plain stereo mix, to compare (Mac 1.6.2)
+    @Published var hpVirtual: Bool = defaults.object(forKey: "hpVirtual") as? Bool ?? true { didSet { d.set(hpVirtual, forKey: "hpVirtual"); pushHeadphones() } }
     @Published var hpBrirPath: String = defaults.string(forKey: "hpBrirPath") ?? "" { didSet { d.set(hpBrirPath, forKey: "hpBrirPath") } }
     /// "", "loaded", or why the BRIR file was refused
     @Published var hpBrirStatus: String = ""
@@ -81,7 +83,7 @@ final class BridgeModel: ObservableObject {
 
     private func pushHeadphones() {
         var h = SBHeadphones(model: Int32(hpModel), room: Int32(hpRoom), room_pct: Int32(hpRoomPct.rounded()),
-                             bass_db: Float(hpBassDb), brir_eq: hpBrirEq ? 1 : 0)
+                             bass_db: Float(hpBassDb), brir_eq: hpBrirEq ? 1 : 0, bypass: hpVirtual ? 0 : 1)
         let bridge = self.bridge
         queue.async { sb_bridge_set_headphones(bridge, &h) }
     }

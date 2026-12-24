@@ -119,6 +119,7 @@ typedef struct {
     int room_pct;    // 0..100: the modelled room's level (0 = head model only)
     float bass_db;   // -12..+12: a low shelf at 100 Hz
     int brir_eq;     // BRIR: equalise so a centred sound is flat (off for sets already made for headphones)
+    int bypass;      // 1: no virtual surround: a plain stereo mix (centre and surrounds at -3 dB), to compare (Win 1.7.2 / Mac 1.6.2)
 } SBHeadphones;
 PC_API void sb_bridge_set_headphones(SBBridge *b, const SBHeadphones *h);
 // A BRIR set (HeSuVi 14-channel WAV, Impulcifer, a 4-channel stereo pair; any rate). NULL or "" clears it. 0 on success,

@@ -115,7 +115,7 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_vocal_duck(IntPtr b, int on);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_mono(IntPtr b, int mode, int amountPct, int smallRoom);
     [StructLayout(LayoutKind.Sequential)]
-    public struct SBHeadphones { public int model, room, room_pct; public float bass_db; public int brir_eq; }
+    public struct SBHeadphones { public int model, room, room_pct; public float bass_db; public int brir_eq, bypass; }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void sb_bridge_set_headphones(IntPtr b, ref SBHeadphones h);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern int sb_bridge_load_brir(IntPtr b, byte[]? path, byte[] err, int errlen);
     /// Loads a BRIR set (null or "" clears it). Null on success, else the reason.
